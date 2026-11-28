@@ -6,9 +6,10 @@ import useAuthStore from "../../../store/useAuthStore";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import axios from "axios";
+import WorkspaceHeader from "../_components/workspace-header";
 
 export default function UserDashboard() {
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const router = useRouter();
   const [cases, setCases] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -41,11 +42,6 @@ export default function UserDashboard() {
 
   if (!user) return null;
 
-  const handleLogout = () => {
-    logout();
-    router.push("/login");
-  };
-
   // 2. New handler to resolve the case and submit a rating
   const handleResolveAndRate = async (caseId, lawyerId, rating) => {
     try {
@@ -62,31 +58,12 @@ export default function UserDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-background p-4 md:p-8">
-      <div className="max-w-5xl mx-auto">
-        <header className="flex justify-between items-center bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">
-              Client Dashboard
-            </h1>
-            <p className="text-sm text-gray-500">Welcome back, {user.name}</p>
-          </div>
-          <button
-            onClick={handleLogout}
-            className="px-4 py-2 text-sm font-semibold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition"
-          >
-            Logout
-          </button>
-        </header>
-
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-gray-800">Your Cases</h2>
-          <button
-            onClick={() => router.push("/dashboard/user/new-case")}
-            className="bg-teal-600 text-white px-5 py-2 rounded-lg font-semibold hover:bg-teal-700 transition"
-          >
-            + New Case
-          </button>
+    <>
+      <WorkspaceHeader />
+      <main className="mx-auto max-w-5xl px-4 py-7 md:px-8">
+        <div className="mb-6">
+          <h1 className="text-3xl font-bold tracking-tight text-[#12342f]">My cases</h1>
+          <p className="mt-1 text-sm text-slate-600">Welcome back, {user.name}.</p>
         </div>
 
         {/* Dynamic Case List */}
@@ -185,7 +162,7 @@ export default function UserDashboard() {
             ))}
           </div>
         )}
-      </div>
-    </div>
+      </main>
+    </>
   );
 }

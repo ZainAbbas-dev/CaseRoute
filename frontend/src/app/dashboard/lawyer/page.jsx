@@ -6,18 +6,17 @@ import useAuthStore from "../../../store/useAuthStore";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import Link from "next/link";
-import { MessageSquare, Briefcase, Gavel, Scale, Loader2, ShieldAlert } from "lucide-react";
+import WorkspaceHeader from "../_components/workspace-header";
+import { MessageSquare, Briefcase, Gavel, Loader2, ShieldAlert } from "lucide-react";
 
 export default function LawyerDashboard() {
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const router = useRouter();
 
   const [pendingCases, setPendingCases] = useState([]);
   const [activeCases, setActiveCases] = useState([]);
   const [verification, setVerification] = useState(null);
   const canAccept = verification === "approved";
-  const [profile, setProfile] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -40,13 +39,6 @@ export default function LawyerDashboard() {
         );
         setActiveCases(activeRes.data);
 
-        // 3. Fetch Profile DIRECTLY for the Navbar
-        const profileRes = await axios.get(
-          `${apiBase}/api/lawyer/profile/${user.id}`,
-        );
-        if (profileRes.data) {
-          setProfile(profileRes.data);
-        }
       } catch (error) {
         console.error("Error fetching lawyer data:", error);
       } finally {
@@ -102,50 +94,14 @@ export default function LawyerDashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* --- NAVBAR --- */}
-      <nav className="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center sticky top-0 z-50">
-        <div className="flex items-center gap-3">
-          <div className="bg-slate-900 p-2 rounded-lg text-white">
-            <Scale size={20} />
-          </div>
-          <h1 className="text-xl font-bold text-slate-800 tracking-tight">
-            Lawyer Portal
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => {
-              logout();
-              router.push("/login");
-            }}
-            className="text-sm font-bold text-red-500 hover:bg-red-50 px-4 py-2 rounded-xl transition"
-          >
-            Logout
-          </button>
-
-          <Link href="/dashboard/lawyer/profile">
-            <div className="relative group cursor-pointer">
-              <img
-                src={
-                  profile?.profileImage ||
-                  `https://ui-avatars.com/api/?name=${user?.name}&background=0f172a&color=fff`
-                }
-                alt="Profile"
-                className="w-10 h-10 rounded-full border-2 border-slate-200 group-hover:border-teal-500 transition-all object-cover"
-              />
-              <div className="absolute -bottom-1 -right-1 bg-green-500 w-3 h-3 rounded-full border-2 border-white"></div>
-            </div>
-          </Link>
-        </div>
-      </nav>
+      <WorkspaceHeader />
 
       <main className="p-6 max-w-6xl mx-auto">
         {/* Welcome Section */}
         <div className="mb-10">
-          <h2 className="text-3xl font-black text-slate-900">
+          <h1 className="text-3xl font-bold tracking-tight text-[#12342f]">
             Welcome, Advocate {user.name.split(" ")[0]}
-          </h2>
+          </h1>
           <p className="text-slate-500 font-medium">
             Manage your active cases and client communications from your unified
             dashboard.
@@ -216,7 +172,7 @@ export default function LawyerDashboard() {
         </section>
 
         {/* 3. RESTRICTED MARKETPLACE SECTION */}
-        <section className={!canAccept ? "opacity-60 pointer-events-none grayscale" : ""}>
+        <section id="marketplace" className={!canAccept ? "opacity-60 pointer-events-none grayscale" : ""}>
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2">
               <Gavel className="text-amber-500" />

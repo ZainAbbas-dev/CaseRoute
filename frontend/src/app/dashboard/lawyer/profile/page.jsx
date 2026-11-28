@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import useAuthStore from "../../../../store/useAuthStore";
 import axios from "axios";
+import WorkspaceHeader from "../../_components/workspace-header";
 import { UserCheck, Save, ArrowLeft, Camera, Loader2 } from "lucide-react";
 
 export default function LawyerProfileEditor() {
@@ -84,85 +85,88 @@ export default function LawyerProfileEditor() {
   if (fetching) return <div className="min-h-screen flex items-center justify-center">Loading Profile Data...</div>;
 
   return (
-    <div className="min-h-screen bg-background p-6 flex justify-center items-center">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 border border-slate-100">
-        <button onClick={() => router.back()} className="flex items-center text-slate-400 hover:text-slate-600 mb-6 transition">
-          <ArrowLeft size={18} className="mr-2"/> Back
-        </button>
-
-        <div className="flex items-center gap-3 mb-8">
-          <div className="p-3 bg-teal-600 rounded-lg text-white">
-            <UserCheck size={24} />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-800">Professional Profile</h1>
-        </div>
-
-        <form onSubmit={handleSave} className="space-y-5">
-          
-          {/* Profile Image Upload */}
-          <div className="flex flex-col items-center mb-6">
-            <div className="relative w-28 h-28 mb-2">
-              <img 
-                src={formData.profileImage || "https://ui-avatars.com/api/?name=" + user.name} 
-                className="w-28 h-28 rounded-full object-cover border-4 border-slate-100 shadow-inner"
-                alt="Profile Preview"
-              />
-              <label className="absolute bottom-0 right-0 bg-teal-600 p-2 rounded-full text-white cursor-pointer shadow-lg hover:bg-teal-700 transition border-2 border-white">
-                <Camera size={18} />
-                <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} />
-              </label>
-            </div>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Update Photo</p>
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-2">Legal Specialization</label>
-            <select 
-              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 transition"
-              value={formData.specialization}
-              onChange={(e) => setFormData({...formData, specialization: e.target.value})}
-            >
-              <option>Civil Dispute</option>
-              <option>Criminal Defense</option>
-              <option>Family Law</option>
-              <option>Corporate Law</option>
-              <option>Property Law</option>
-              <option>Labor Law</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-2">Years of Experience</label>
-            <input 
-              type="number" 
-              min="0"
-              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 transition"
-              value={formData.experience}
-              onChange={(e) => setFormData({...formData, experience: e.target.value})}
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-bold text-slate-700 mb-2">City / Location</label>
-            <input 
-              type="text" 
-              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 transition"
-              placeholder="e.g. Islamabad"
-              value={formData.location}
-              onChange={(e) => setFormData({...formData, location: e.target.value})}
-            />
-          </div>
-
-          <button 
-            type="submit" 
-            disabled={loading}
-            className="w-full bg-teal-900 text-white py-4 rounded-xl font-bold hover:bg-teal-800 transition flex justify-center items-center gap-2 shadow-lg disabled:opacity-50"
-          >
-            {loading ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
-            {loading ? "Saving Changes..." : "Save Professional Details"}
+    <>
+      <WorkspaceHeader />
+      <main className="mx-auto flex justify-center p-6">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 border border-slate-100">
+          <button onClick={() => router.back()} className="flex items-center text-slate-400 hover:text-slate-600 mb-6 transition">
+            <ArrowLeft size={18} className="mr-2"/> Back
           </button>
-        </form>
-      </div>
-    </div>
+
+          <div className="flex items-center gap-3 mb-8">
+            <div className="p-3 bg-teal-600 rounded-lg text-white">
+              <UserCheck size={24} />
+            </div>
+            <h1 className="text-2xl font-bold text-slate-800">Professional Profile</h1>
+          </div>
+
+          <form onSubmit={handleSave} className="space-y-5">
+
+            {/* Profile Image Upload */}
+            <div className="flex flex-col items-center mb-6">
+              <div className="relative w-28 h-28 mb-2">
+                <img
+                  src={formData.profileImage || "https://ui-avatars.com/api/?name=" + user.name}
+                  className="w-28 h-28 rounded-full object-cover border-4 border-slate-100 shadow-inner"
+                  alt="Profile Preview"
+                />
+                <label className="absolute bottom-0 right-0 bg-teal-600 p-2 rounded-full text-white cursor-pointer shadow-lg hover:bg-teal-700 transition border-2 border-white">
+                  <Camera size={18} />
+                  <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} />
+                </label>
+              </div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Update Photo</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">Legal Specialization</label>
+              <select
+                className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 transition"
+                value={formData.specialization}
+                onChange={(e) => setFormData({...formData, specialization: e.target.value})}
+              >
+                <option>Civil Dispute</option>
+                <option>Criminal Defense</option>
+                <option>Family Law</option>
+                <option>Corporate Law</option>
+                <option>Property Law</option>
+                <option>Labor Law</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">Years of Experience</label>
+              <input
+                type="number"
+                min="0"
+                className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 transition"
+                value={formData.experience}
+                onChange={(e) => setFormData({...formData, experience: e.target.value})}
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-bold text-slate-700 mb-2">City / Location</label>
+              <input
+                type="text"
+                className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 transition"
+                placeholder="e.g. Islamabad"
+                value={formData.location}
+                onChange={(e) => setFormData({...formData, location: e.target.value})}
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-teal-900 text-white py-4 rounded-xl font-bold hover:bg-teal-800 transition flex justify-center items-center gap-2 shadow-lg disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+              {loading ? "Saving Changes..." : "Save Professional Details"}
+            </button>
+          </form>
+        </div>
+      </main>
+    </>
   );
 }

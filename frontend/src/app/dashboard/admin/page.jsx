@@ -6,10 +6,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import useAuthStore from "../../../store/useAuthStore";
 import axios from "axios";
+import WorkspaceHeader from "../_components/workspace-header";
 import { Users, FileText, ShieldAlert, CheckCircle, BarChart3, Clock, RotateCcw, Loader2 } from "lucide-react";
 
 export default function AdminDashboard() {
-  const { user, logout } = useAuthStore();
+  const { user } = useAuthStore();
   const router = useRouter();
   const [data, setData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -93,27 +94,25 @@ export default function AdminDashboard() {
     }
   };
 
+  if (!user || user.role !== "ADMIN") return null;
   if (isLoading) return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
-      <Loader2 className="animate-spin text-teal-600 mb-4" size={40} />
-      <p className="font-bold text-slate-500 tracking-widest uppercase text-xs">Loading Command Center...</p>
-    </div>
+    <>
+      <WorkspaceHeader />
+      <main className="flex flex-col items-center justify-center gap-3 py-24 text-teal-800" role="status">
+        <Loader2 className="animate-spin" size={32} aria-hidden="true" />
+        <p>Loading dashboard…</p>
+      </main>
+    </>
   );
 
   return (
-    <div className="min-h-screen bg-gray-100 p-6 md:p-10">
-      <div className="max-w-7xl mx-auto">
-        
-        {/* Header */}
-        <header className="flex justify-between items-center mb-10">
-          <div>
-            <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Admin Command Center</h1>
-            <p className="text-gray-500 font-medium">System Overview & Marketplace Management</p>
-          </div>
-          <button onClick={() => { logout(); router.push("/login"); }} className="bg-white text-red-600 px-6 py-2 rounded-xl font-bold shadow-sm border border-red-100 hover:bg-red-50 transition active:scale-95">
-            Logout
-          </button>
-        </header>
+    <>
+      <WorkspaceHeader />
+      <main className="mx-auto max-w-7xl p-6 md:p-10">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold tracking-tight text-[#12342f]">Admin dashboard</h1>
+          <p className="mt-1 text-slate-600">Manage lawyer verification and marketplace cases.</p>
+        </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
@@ -124,7 +123,7 @@ export default function AdminDashboard() {
         </div>
 
         {/* SECTION: VERIFICATION QUEUE */}
-        <section className="mb-12">
+        <section id="verification" className="mb-12">
           <div className="flex items-center gap-2 mb-6">
             <div className="bg-teal-100 p-2 rounded-lg text-teal-600">
               <CheckCircle size={20} />
@@ -182,7 +181,7 @@ export default function AdminDashboard() {
         </section>
 
         {/* SECTION: STALLED CASES MONITOR */}
-        <div className="mb-10">
+        <div id="stalled-cases" className="mb-10">
           <div className="flex items-center gap-2 mb-4">
             <Clock className="text-red-500" size={20} />
             <h2 className="text-xl font-bold text-gray-800">Stalled Cases Monitor</h2>
@@ -279,8 +278,8 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-      </div>
-    </div>
+      </main>
+    </>
   );
 }
 

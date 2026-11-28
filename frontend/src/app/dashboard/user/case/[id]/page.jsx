@@ -8,6 +8,7 @@ import axios from "axios";
 import useAuthStore from "../../../../../store/useAuthStore";
 import { apiBase, authHeaders } from "../../../../../lib/api";
 import styles from "./workspace.module.css";
+import WorkspaceHeader from "../../../_components/workspace-header";
 
 const stages = [
   { status: "PENDING", label: "Submitted", description: "Your case request has been received." },
@@ -81,7 +82,6 @@ export default function CaseDetailsPage() {
   const resolved = detail?.status === "RESOLVED";
   const latestDocument = documents[0];
   const lawyer = detail?.lawyer?.name;
-  const initials = (user?.name || "Client").trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
   async function openDocument(docId) {
     setActionError("");
@@ -137,14 +137,7 @@ export default function CaseDetailsPage() {
 
   return (
     <div className={styles.workspace}>
-      <header className={styles.header}>
-        <Link href="/dashboard/user" className={styles.brand}>CaseRoute</Link>
-        <nav aria-label="Case navigation">
-          <Link href="/dashboard/user" className={styles.selected}>My cases</Link>
-          {lawyer && <Link href={chatUrl}>Messages</Link>}
-        </nav>
-        <span className={styles.avatar} title={user?.name}>{initials}</span>
-      </header>
+      <WorkspaceHeader messagesHref={lawyer ? chatUrl : undefined} />
       <main className={styles.main}>
         <div className={styles.crumb}><Link href="/dashboard/user">My cases</Link><span aria-hidden="true"> / </span>Case {id}</div>
         {loadError ? <p role="alert">{loadError}</p> : !detail ? <p role="status">Loading case…</p> : (
