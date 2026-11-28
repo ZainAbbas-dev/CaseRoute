@@ -1,5 +1,7 @@
 "use client";
 
+import { apiBase } from "../../../lib/api";
+
 import useAuthStore from "../../../store/useAuthStore";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -26,19 +28,19 @@ export default function LawyerDashboard() {
       try {
         // 1. Fetch Open Marketplace Cases
         const pendingRes = await axios.get(
-          "https://caseroute-backend.onrender.com/api/cases/pending",
+          `${apiBase}/api/cases/pending`,
         );
         setPendingCases(pendingRes.data);
 
         // 2. Fetch Active Cases for this lawyer
         const activeRes = await axios.get(
-          `https://caseroute-backend.onrender.com/api/cases/single/lawyer/${user.id}`,
+          `${apiBase}/api/cases/single/lawyer/${user.id}`,
         );
         setActiveCases(activeRes.data);
 
         // 3. Fetch Profile DIRECTLY for the Navbar
         const profileRes = await axios.get(
-          `https://caseroute-backend.onrender.com/api/lawyer/profile/${user.id}`,
+          `${apiBase}/api/lawyer/profile/${user.id}`,
         );
         if (profileRes.data) {
           setProfile(profileRes.data);
@@ -57,7 +59,7 @@ export default function LawyerDashboard() {
   useEffect(() => {
     const checkRealTimeStatus = async () => {
       try {
-        const res = await axios.get(`https://caseroute-backend.onrender.com/api/lawyer/profile/${user.id}`);
+        const res = await axios.get(`${apiBase}/api/lawyer/profile/${user.id}`);
         // If the backend says verified but our store says no, update the store
         if (res.data.user.isVerified !== user.isVerified) {
           setUser({ ...user, isVerified: res.data.user.isVerified });
@@ -74,7 +76,7 @@ export default function LawyerDashboard() {
     if (!user.isVerified) return;
     try {
       await axios.put(
-        `https://caseroute-backend.onrender.com/api/cases/${caseId}/assign`,
+        `${apiBase}/api/cases/${caseId}/assign`,
         {
           lawyerId: user.id,
         },
@@ -89,7 +91,7 @@ export default function LawyerDashboard() {
   if (!user) return null;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-background">
       {/* --- NAVBAR --- */}
       <nav className="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center sticky top-0 z-50">
         <div className="flex items-center gap-3">
@@ -120,7 +122,7 @@ export default function LawyerDashboard() {
                   `https://ui-avatars.com/api/?name=${user?.name}&background=0f172a&color=fff`
                 }
                 alt="Profile"
-                className="w-10 h-10 rounded-full border-2 border-slate-200 group-hover:border-blue-500 transition-all object-cover"
+                className="w-10 h-10 rounded-full border-2 border-slate-200 group-hover:border-teal-500 transition-all object-cover"
               />
               <div className="absolute -bottom-1 -right-1 bg-green-500 w-3 h-3 rounded-full border-2 border-white"></div>
             </div>
@@ -142,8 +144,8 @@ export default function LawyerDashboard() {
 
         {/* 1. VERIFICATION ALERT BANNER */}
         {!user.isVerified && (
-          <div className="mb-8 bg-blue-50 border border-blue-200 p-6 rounded-2xl flex items-start gap-4">
-            <div className="bg-blue-600 p-2 rounded-lg text-white">
+          <div className="mb-8 bg-teal-50 border border-teal-200 p-6 rounded-2xl flex items-start gap-4">
+            <div className="bg-teal-600 p-2 rounded-lg text-white">
               <ShieldAlert size={20} />
             </div>
             <div>
@@ -161,7 +163,7 @@ export default function LawyerDashboard() {
         {/* 2. ACTIVE CASES SECTION */}
         <section className="mb-12">
           <div className="flex items-center gap-2 mb-6">
-            <Briefcase className="text-blue-600" />
+            <Briefcase className="text-teal-600" />
             <h2 className="text-xl font-bold text-slate-800">
               Your Active Cases
             </h2>
@@ -191,7 +193,7 @@ export default function LawyerDashboard() {
                   </div>
                   <button
                     onClick={() => router.push(`/dashboard/chat/${c.id}`)}
-                    className="flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-blue-700 transition shadow-lg shadow-blue-100"
+                    className="flex items-center gap-2 bg-teal-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-teal-700 transition shadow-lg shadow-teal-100"
                   >
                     <MessageSquare size={16} />
                     Open Chat
@@ -212,7 +214,7 @@ export default function LawyerDashboard() {
               </h2>
             </div>
             {!user.isVerified && (
-              <span className="text-[10px] font-black text-blue-600 bg-blue-100 px-3 py-1 rounded-full uppercase">
+              <span className="text-[10px] font-black text-teal-600 bg-teal-100 px-3 py-1 rounded-full uppercase">
                 Locked
               </span>
             )}
@@ -257,7 +259,7 @@ export default function LawyerDashboard() {
                     onClick={() => handleAcceptCase(c.id)}
                     className={`w-full py-3 rounded-xl font-bold transition shadow-lg ${
                       user.isVerified 
-                      ? "bg-slate-900 text-white hover:bg-slate-800 shadow-slate-200" 
+                      ? "bg-teal-900 text-white hover:bg-teal-800 shadow-slate-200"
                       : "bg-slate-200 text-slate-400 cursor-not-allowed"
                     }`}
                   >

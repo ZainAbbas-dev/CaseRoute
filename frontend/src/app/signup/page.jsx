@@ -1,4 +1,6 @@
 "use client";
+
+import { apiBase } from "../../lib/api";
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import useAuthStore from "../../store/useAuthStore";
@@ -54,7 +56,7 @@ export default function Signup() {
       // Removing confirmPassword before sending to backend as it's only needed for frontend validation
       const { confirmPassword, ...submitData } = formData;
 
-      const res = await fetch(`https://caseroute-backend.onrender.com/api/auth/register`, {
+      const res = await fetch(`${apiBase}/api/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(submitData),
@@ -81,7 +83,7 @@ export default function Signup() {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 font-sans p-6">
+    <div className="flex flex-col items-center justify-center min-h-screen bg-background font-sans p-6">
       <form onSubmit={handleSubmit} className="p-10 bg-white shadow-xl rounded-3xl flex flex-col gap-5 max-w-md w-full border border-slate-200">
         
         <div className="text-center mb-2">
@@ -125,7 +127,7 @@ export default function Signup() {
         </div>
 
         <button type="submit" disabled={loading}
-          className="w-full bg-slate-900 text-white py-4 rounded-2xl font-bold hover:bg-slate-800 transition-all shadow-lg mt-2 disabled:opacity-70">
+          className="w-full bg-teal-900 text-white py-4 rounded-2xl font-bold hover:bg-teal-800 transition-all shadow-lg mt-2 disabled:opacity-70">
           {loading ? "Registering..." : "Sign Up"}
         </button>
 

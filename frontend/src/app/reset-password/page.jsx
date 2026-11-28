@@ -1,5 +1,7 @@
 "use client";
 
+import { apiBase } from "../../lib/api";
+
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, Loader2, KeyRound } from "lucide-react";
@@ -37,7 +39,7 @@ function ResetPasswordForm() {
     setLoading(true);
     try {
         
-      await axios.post("https://caseroute-backend.onrender.com/api/auth/reset-password", {
+      await axios.post(`${apiBase}/api/auth/reset-password`, {
         token,
         newPassword: password,
       });
@@ -60,7 +62,7 @@ function ResetPasswordForm() {
         <p className="text-slate-500 font-medium">Your password has been successfully updated.</p>
         <Link 
           href="/login"
-          className="mt-6 w-full inline-block bg-slate-900 text-white py-4 rounded-2xl font-bold hover:bg-slate-800 transition-all shadow-lg"
+          className="mt-6 w-full inline-block bg-teal-900 text-white py-4 rounded-2xl font-bold hover:bg-teal-800 transition-all shadow-lg"
         >
           Proceed to Sign In
         </Link>
@@ -111,7 +113,7 @@ function ResetPasswordForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full bg-slate-900 text-white py-4 rounded-2xl font-bold hover:bg-slate-800 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-70"
+        className="w-full bg-teal-900 text-white py-4 rounded-2xl font-bold hover:bg-teal-800 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-70"
       >
         {loading ? <Loader2 className="animate-spin" size={20} /> : null}
         {loading ? "Updating..." : "Reset Password"}
@@ -122,7 +124,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans">
+    <div className="min-h-screen bg-background flex items-center justify-center p-6 font-sans">
       <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-10 border border-slate-200">
         <Suspense fallback={<div className="flex justify-center"><Loader2 className="animate-spin text-slate-900" size={32} /></div>}>
           <ResetPasswordForm />

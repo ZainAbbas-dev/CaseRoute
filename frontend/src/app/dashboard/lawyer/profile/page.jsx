@@ -1,5 +1,7 @@
 "use client";
 
+import { apiBase } from "../../../../lib/api";
+
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import useAuthStore from "../../../../store/useAuthStore";
@@ -29,20 +31,14 @@ export default function LawyerProfileEditor() {
 
     const fetchExistingProfile = async () => {
       try {
-        // We reuse the single lawyer fetch endpoint we created earlier
-        const res = await axios.get(`https://caseroute-backend.onrender.com/api/cases/single/lawyer/${user.id}`);
-        if (res.data && res.data.length > 0) {
-          // Assuming the first returned case has the profile info we need
-          // Or better, fetch from a dedicated profile endpoint if you have one
-          const profile = res.data[0].lawyer?.lawyerProfile; 
-          if (profile) {
-            setFormData({
-              specialization: profile.specialization || "Civil Dispute",
-              experience: profile.experience || 1,
-              location: profile.location || "Islamabad",
-              profileImage: profile.profileImage || ""
-            });
-          }
+        const { data: profile } = await axios.get(`${apiBase}/api/lawyer/profile/${user.id}`);
+        if (profile) {
+          setFormData({
+            specialization: profile.specialization || "Civil Dispute",
+            experience: profile.experience ?? 1,
+            location: profile.location || "Islamabad",
+            profileImage: profile.profileImage || "",
+          });
         }
       } catch (err) {
         console.error("No existing profile found or error fetching.");
@@ -75,7 +71,7 @@ export default function LawyerProfileEditor() {
   e.preventDefault();
   setLoading(true);
   try {
-    await axios.put(`https://caseroute-backend.onrender.com/api/lawyer/profile/${user.id}`, formData);
+    await axios.put(`${apiBase}/api/lawyer/profile/${user.id}`, formData);
     alert("Profile Updated!");
     router.push("/dashboard/lawyer");
   } catch (err) {
@@ -88,14 +84,14 @@ export default function LawyerProfileEditor() {
   if (fetching) return <div className="min-h-screen flex items-center justify-center">Loading Profile Data...</div>;
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6 flex justify-center items-center">
+    <div className="min-h-screen bg-background p-6 flex justify-center items-center">
       <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 border border-slate-100">
         <button onClick={() => router.back()} className="flex items-center text-slate-400 hover:text-slate-600 mb-6 transition">
           <ArrowLeft size={18} className="mr-2"/> Back
         </button>
 
         <div className="flex items-center gap-3 mb-8">
-          <div className="p-3 bg-blue-600 rounded-lg text-white">
+          <div className="p-3 bg-teal-600 rounded-lg text-white">
             <UserCheck size={24} />
           </div>
           <h1 className="text-2xl font-bold text-slate-800">Professional Profile</h1>
@@ -111,7 +107,7 @@ export default function LawyerProfileEditor() {
                 className="w-28 h-28 rounded-full object-cover border-4 border-slate-100 shadow-inner"
                 alt="Profile Preview"
               />
-              <label className="absolute bottom-0 right-0 bg-blue-600 p-2 rounded-full text-white cursor-pointer shadow-lg hover:bg-blue-700 transition border-2 border-white">
+              <label className="absolute bottom-0 right-0 bg-teal-600 p-2 rounded-full text-white cursor-pointer shadow-lg hover:bg-teal-700 transition border-2 border-white">
                 <Camera size={18} />
                 <input type="file" className="hidden" accept="image/*" onChange={handleImageChange} />
               </label>
@@ -122,7 +118,7 @@ export default function LawyerProfileEditor() {
           <div>
             <label className="block text-sm font-bold text-slate-700 mb-2">Legal Specialization</label>
             <select 
-              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition"
+              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 transition"
               value={formData.specialization}
               onChange={(e) => setFormData({...formData, specialization: e.target.value})}
             >
@@ -140,7 +136,7 @@ export default function LawyerProfileEditor() {
             <input 
               type="number" 
               min="0"
-              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition"
+              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 transition"
               value={formData.experience}
               onChange={(e) => setFormData({...formData, experience: e.target.value})}
             />
@@ -150,7 +146,7 @@ export default function LawyerProfileEditor() {
             <label className="block text-sm font-bold text-slate-700 mb-2">City / Location</label>
             <input 
               type="text" 
-              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 transition"
+              className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 transition"
               placeholder="e.g. Islamabad"
               value={formData.location}
               onChange={(e) => setFormData({...formData, location: e.target.value})}
@@ -160,7 +156,7 @@ export default function LawyerProfileEditor() {
           <button 
             type="submit" 
             disabled={loading}
-            className="w-full bg-slate-900 text-white py-4 rounded-xl font-bold hover:bg-slate-800 transition flex justify-center items-center gap-2 shadow-lg disabled:opacity-50"
+            className="w-full bg-teal-900 text-white py-4 rounded-xl font-bold hover:bg-teal-800 transition flex justify-center items-center gap-2 shadow-lg disabled:opacity-50"
           >
             {loading ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
             {loading ? "Saving Changes..." : "Save Professional Details"}

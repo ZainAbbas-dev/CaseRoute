@@ -1,5 +1,7 @@
 "use client";
 
+import { apiBase } from "../../../lib/api";
+
 import useAuthStore from "../../../store/useAuthStore";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -24,7 +26,7 @@ export default function UserDashboard() {
     const fetchCases = async () => {
       try {
         const response = await axios.get(
-          `https://caseroute-backend.onrender.com/api/cases/user/${user.id}`,
+          `${apiBase}/api/cases/user/${user.id}`,
         );
         setCases(response.data);
       } catch (error) {
@@ -47,33 +49,20 @@ export default function UserDashboard() {
   // 2. New handler to resolve the case and submit a rating
   const handleResolveAndRate = async (caseId, lawyerId, rating) => {
     try {
-      await axios.post(`https://caseroute-backend.onrender.com/api/cases/${caseId}/resolve`, {
+      const { data } = await axios.post(`${apiBase}/api/cases/${caseId}/resolve`, {
         rating,
         lawyerId
       });
       alert("Case resolved! Thank you for your feedback.");
       setRatingCaseId(null);
-      window.location.reload(); // Refresh to update case status
+      setCases((items) => items.map((item) => item.id === caseId ? data.case : item));
     } catch (err) {
       alert("Error resolving case.");
     }
   };
 
-  // Old rating handler (retained for backward compatibility if needed)
-  const handleRateLawyer = async (caseId, rating, selectedLawyerId) => {
-    try {
-      await axios.post(`https://caseroute-backend.onrender.com/api/cases/${caseId}/rate`, { 
-        rating, 
-        lawyerId: selectedLawyerId 
-      });
-      alert("Thank you for your feedback!");
-    } catch (err) {
-      console.error("Rating failed");
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-8">
+    <div className="min-h-screen bg-background p-4 md:p-8">
       <div className="max-w-5xl mx-auto">
         <header className="flex justify-between items-center bg-white p-6 rounded-xl shadow-sm border border-gray-100 mb-8">
           <div>
@@ -94,7 +83,7 @@ export default function UserDashboard() {
           <h2 className="text-xl font-bold text-gray-800">Your Cases</h2>
           <button
             onClick={() => router.push("/dashboard/user/new-case")}
-            className="bg-blue-600 text-white px-5 py-2 rounded-lg font-semibold hover:bg-blue-700 transition"
+            className="bg-teal-600 text-white px-5 py-2 rounded-lg font-semibold hover:bg-teal-700 transition"
           >
             + New Case
           </button>
@@ -177,7 +166,7 @@ export default function UserDashboard() {
                   <div className="flex items-center gap-4">
                     <button 
                       onClick={() => router.push(`/dashboard/user/case/${c.id}`)}
-                      className="text-sm text-blue-600 font-bold hover:underline"
+                      className="text-sm text-teal-600 font-bold hover:underline"
                     >
                       View Case Details &rarr;
                     </button>
@@ -185,7 +174,7 @@ export default function UserDashboard() {
                     {c.status === "ASSIGNED" && (
                       <button
                         onClick={() => router.push(`/dashboard/chat/${c.id}`)}
-                        className="bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-slate-800 transition"
+                        className="bg-teal-900 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-teal-800 transition"
                       >
                         Open Live Chat
                       </button>

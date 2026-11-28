@@ -1,5 +1,7 @@
 "use client";
 
+import { apiBase } from "../../../lib/api";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import useAuthStore from "../../../store/useAuthStore";
@@ -23,10 +25,10 @@ export default function AdminDashboard() {
 
     const fetchAdminData = async () => {
       try {
-        const statsRes = await axios.get("https://caseroute-backend.onrender.com/api/admin/stats");
+        const statsRes = await axios.get(`${apiBase}/api/admin/stats`);
         setData(statsRes.data);
 
-        const stalledRes = await axios.get("https://caseroute-backend.onrender.com/api/admin/stalled-cases");
+        const stalledRes = await axios.get(`${apiBase}/api/admin/stalled-cases`);
         setStalledCases(stalledRes.data);
       } catch (err) {
         console.error("Admin Load Error:", err);
@@ -41,7 +43,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchQueue = async () => {
       try {
-        const res = await axios.get("https://caseroute-backend.onrender.com/api/admin/verification-queue");
+        const res = await axios.get(`${apiBase}/api/admin/verification-queue`);
         setVerificationQueue(res.data);
       } catch (err) {
         console.log("Error loading queue");
@@ -52,7 +54,7 @@ export default function AdminDashboard() {
 
   const handleVerify = async (id) => {
     try {
-      await axios.put(`https://caseroute-backend.onrender.com/api/admin/lawyer/${id}/verify`);
+      await axios.put(`${apiBase}/api/admin/lawyer/${id}/verify`);
       setVerificationQueue(prev => prev.filter(l => l.id !== id));
       alert("Lawyer has been verified and added to the marketplace!");
     } catch (err) {
@@ -64,7 +66,7 @@ export default function AdminDashboard() {
     if (!confirm(`Are you sure you want to issue a strike to ${name}? Current strikes: ${currentStrikes}. At 3 strikes, they will be banned.`)) return;
 
     try {
-      const res = await axios.put(`https://caseroute-backend.onrender.com/api/admin/lawyer/${id}/strike`);
+      const res = await axios.put(`${apiBase}/api/admin/lawyer/${id}/strike`);
       alert(res.data.message);
       window.location.reload(); 
     } catch (err) {
@@ -77,7 +79,7 @@ export default function AdminDashboard() {
     
     setIsActionLoading(true);
     try {
-      await axios.put(`https://caseroute-backend.onrender.com/api/admin/cases/${caseId}/reopen`);
+      await axios.put(`${apiBase}/api/admin/cases/${caseId}/reopen`);
       setStalledCases((prev) => prev.filter((c) => c.id !== caseId));
       alert("Case has been successfully re-opened to the marketplace.");
     } catch (err) {
@@ -90,7 +92,7 @@ export default function AdminDashboard() {
 
   if (isLoading) return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
-      <Loader2 className="animate-spin text-blue-600 mb-4" size={40} />
+      <Loader2 className="animate-spin text-teal-600 mb-4" size={40} />
       <p className="font-bold text-slate-500 tracking-widest uppercase text-xs">Loading Command Center...</p>
     </div>
   );
@@ -112,7 +114,7 @@ export default function AdminDashboard() {
 
         {/* Stats Grid */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
-          <StatCard icon={<Users className="text-blue-600"/>} label="Total Users" value={data?.stats.totalUsers} />
+          <StatCard icon={<Users className="text-teal-600"/>} label="Total Users" value={data?.stats.totalUsers} />
           <StatCard icon={<FileText className="text-purple-600"/>} label="Total Cases" value={data?.stats.totalCases} />
           <StatCard icon={<ShieldAlert className="text-amber-600"/>} label="Pending" value={data?.stats.pendingCases} />
           <StatCard icon={<CheckCircle className="text-green-600"/>} label="Assigned" value={data?.stats.assignedCases} />
@@ -121,11 +123,11 @@ export default function AdminDashboard() {
         {/* SECTION: VERIFICATION QUEUE */}
         <section className="mb-12">
           <div className="flex items-center gap-2 mb-6">
-            <div className="bg-blue-100 p-2 rounded-lg text-blue-600">
+            <div className="bg-teal-100 p-2 rounded-lg text-teal-600">
               <CheckCircle size={20} />
             </div>
             <h2 className="text-xl font-bold text-slate-900">Verification Queue</h2>
-            <span className="bg-blue-600 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
+            <span className="bg-teal-600 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
               {verificationQueue.length} NEW
             </span>
           </div>
@@ -161,7 +163,7 @@ export default function AdminDashboard() {
                   <div className="p-4 bg-slate-50 border-t border-slate-100 flex gap-2">
                     <button 
                       onClick={() => handleVerify(lawyer.id)}
-                      className="flex-1 bg-blue-600 text-white py-2 rounded-xl text-xs font-black hover:bg-blue-700 transition uppercase tracking-wider"
+                      className="flex-1 bg-teal-600 text-white py-2 rounded-xl text-xs font-black hover:bg-teal-700 transition uppercase tracking-wider"
                     >
                       Approve & Verify
                     </button>
@@ -201,7 +203,7 @@ export default function AdminDashboard() {
                   <button 
                     disabled={isActionLoading}
                     onClick={() => handleReopenCase(c.id)}
-                    className="flex items-center gap-2 bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-slate-800 transition disabled:opacity-50"
+                    className="flex items-center gap-2 bg-teal-900 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-teal-800 transition disabled:opacity-50"
                   >
                     <RotateCcw size={14} />
                     Re-open to Marketplace

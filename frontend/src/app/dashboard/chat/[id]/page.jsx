@@ -1,5 +1,7 @@
 "use client";
 
+import { apiBase } from "../../../../lib/api";
+
 import { useEffect, useState, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import useAuthStore from "../../../../store/useAuthStore";
@@ -29,17 +31,17 @@ export default function ChatPage() {
     }
 
     // 1. Initialize Socket Connection to Live Backend
-    socket = io("https://caseroute-backend.onrender.com", {
+    socket = io(apiBase, {
       transports: ["websocket"], // Forces WebSocket for better stability on Render
     });
 
     // 2. Fetch History & Case Info
     const fetchData = async () => {
       try {
-        const caseRes = await axios.get(`https://caseroute-backend.onrender.com/api/cases/single/${id}`);
+        const caseRes = await axios.get(`${apiBase}/api/cases/single/${id}`);
         setCaseTitle(caseRes.data.title);
 
-        const msgRes = await axios.get(`https://caseroute-backend.onrender.com/api/messages/${id}`);
+        const msgRes = await axios.get(`${apiBase}/api/messages/${id}`);
         setMessages(msgRes.data);
       } catch (err) {
         console.error("Chat loading error:", err);
@@ -118,7 +120,7 @@ export default function ChatPage() {
             <div key={index} className={`flex ${msg.senderId === user.id ? "justify-end" : "justify-start"}`}>
               <div className={`max-w-[80%] p-4 rounded-2xl shadow-sm ${
                 msg.senderId === user.id 
-                  ? "bg-slate-900 text-white rounded-tr-none" 
+                  ? "bg-teal-900 text-white rounded-tr-none"
                   : "bg-white text-slate-800 rounded-tl-none border border-slate-200"
               }`}>
                 <p className={`text-[10px] font-black mb-1 uppercase tracking-widest opacity-60`}>
@@ -145,7 +147,7 @@ export default function ChatPage() {
           value={newMessage}
           onChange={(e) => setNewMessage(e.target.value)}
         />
-        <button type="submit" className="p-4 bg-slate-900 text-white rounded-2xl hover:bg-slate-800 transition shadow-lg active:scale-95">
+        <button type="submit" className="p-4 bg-teal-900 text-white rounded-2xl hover:bg-teal-800 transition shadow-lg active:scale-95">
           <Send size={18} />
         </button>
       </form>

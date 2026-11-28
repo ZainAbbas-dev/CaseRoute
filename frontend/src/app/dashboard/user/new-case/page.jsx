@@ -1,5 +1,7 @@
 "use client";
 
+import { apiBase } from "../../../../lib/api";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import useAuthStore from "../../../../store/useAuthStore";
@@ -19,7 +21,7 @@ export default function NewCasePage() {
     setIsSubmitting(true);
 
     try {
-      await axios.post("https://caseroute-backend.onrender.com/api/cases", {
+      await axios.post(`${apiBase}/api/cases`, {
         title,
         description,
         userId: user.id
@@ -33,7 +35,7 @@ export default function NewCasePage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-8">
+    <div className="min-h-screen bg-background p-4 md:p-8">
       <div className="max-w-3xl mx-auto bg-white p-8 rounded-xl shadow-sm border border-gray-100">
         <h1 className="text-2xl font-bold text-gray-800 mb-2">Submit a New Legal Case</h1>
         <p className="text-gray-500 mb-8">Describe your situation. In the next phase, our AI will automatically structure this for the right lawyer.</p>
@@ -45,7 +47,7 @@ export default function NewCasePage() {
               type="text"
               required
               placeholder="e.g., Property Dispute with Landlord"
-              className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
             />
@@ -57,7 +59,7 @@ export default function NewCasePage() {
               required
               rows="6"
               placeholder="Explain what happened in detail..."
-              className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none"
+              className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none resize-none"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             ></textarea>
@@ -74,7 +76,7 @@ export default function NewCasePage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-semibold transition disabled:opacity-50"
+              className="px-6 py-3 bg-teal-600 text-white rounded-lg hover:bg-teal-700 font-semibold transition disabled:opacity-50"
             >
               {isSubmitting ? "Submitting..." : "Submit Case"}
             </button>

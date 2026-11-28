@@ -1,5 +1,7 @@
 "use client";
 
+import { apiBase } from "../../lib/api";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import useAuthStore from "../../store/useAuthStore";
@@ -26,7 +28,7 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      const response = await axios.post("https://caseroute-backend.onrender.com/api/auth/login", {
+      const response = await axios.post(`${apiBase}/api/auth/login`, {
         email,
         password,
       });
@@ -51,7 +53,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans">
+    <div className="min-h-screen bg-background flex items-center justify-center p-6 font-sans">
       <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-10 border border-slate-200">
         
         {/* Branding/Logo */}
@@ -106,7 +108,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-slate-900 text-white py-4 rounded-2xl font-bold hover:bg-slate-800 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-70"
+            className="w-full bg-teal-900 text-white py-4 rounded-2xl font-bold hover:bg-teal-800 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-70"
           >
             {loading ? <Loader2 className="animate-spin" size={20} /> : null}
             {loading ? "Verifying..." : "Sign In"}

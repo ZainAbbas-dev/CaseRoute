@@ -172,7 +172,10 @@ Create a `.env` file inside the `/backend` directory:
 DATABASE_URL="postgresql://user:password@localhost:5432/caseroute"
 JWT_SECRET="your_secret_key"
 PORT=5000
+FRONTEND_URL="http://localhost:3000"
 ```
+
+To enable password-reset email, set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to a sender on your verified Resend domain. Set `FRONTEND_URL` to the public frontend origin in deployments.
 
 Run Prisma migrations and start the development server:
 
@@ -190,7 +193,7 @@ npm install
 npm run dev
 ```
 
-The application will be live at **http://localhost:3000**.
+For local API development, set `NEXT_PUBLIC_API_URL=http://localhost:5000` in `frontend/.env.local` before starting Next.js. The frontend uses the deployed API when this variable is absent. The application runs at **http://localhost:3000**.
 
 ---
 

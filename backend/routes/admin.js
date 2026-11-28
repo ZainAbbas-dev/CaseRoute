@@ -43,7 +43,7 @@ router.get('/stalled-cases', async (req, res) => {
         lawyer: { select: { name: true, email: true } },
       },
       orderBy: {
-        updatedAt: 'asc', // Show the oldest stalled cases first
+        createdAt: 'asc', // Show the oldest stalled cases first
       },
     });
 
@@ -59,7 +59,7 @@ router.put('/cases/:id/reopen', async (req, res) => {
   try {
     const { id } = req.params;
     await prisma.case.update({
-      where: { id: parseInt(id) },
+      where: { id: parseInt(id), status: 'ASSIGNED', messages: { none: {} } },
       data: {
         status: 'PENDING',
         lawyerId: null, // Remove the inactive lawyer

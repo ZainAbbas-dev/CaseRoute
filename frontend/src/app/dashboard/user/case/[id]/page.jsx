@@ -1,68 +1,33 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import useAuthStore from "../../../../../store/useAuthStore";
+import { ArrowUpRight, Building2, Check, FileText, MessageSquare, Trash2, Upload } from "lucide-react";
 import axios from "axios";
-import { 
-  File, Upload, Trash2, ArrowLeft, 
-  Shield, Loader2, CheckCircle, Clock, Lock 
-} from "lucide-react";
+import useAuthStore from "../../../../../store/useAuthStore";
+import { apiBase } from "../../../../../lib/api";
+import styles from "./workspace.module.css";
 
-// Updated Timeline Component with Refined Logic
-function CaseTimeline({ status }) {
-  const isResolved = status === "RESOLVED";
-  
-  // 1. Refined steps to match the full legal case lifecycle
-  const steps = [
-    { label: "SUBMITTED", status: "PENDING" },
-    { label: "PROCESSING", status: "PENDING" },
-    { label: "LAWYER ASSIGNED", status: "ASSIGNED" },
-    { label: "ACTIVE CHAT", status: "ASSIGNED" },
-    { label: "RESOLVED", status: "RESOLVED" },
-  ];
+const stages = [
+  { status: "PENDING", label: "Submitted", description: "Your case request has been received." },
+  { status: "ASSIGNED", label: "Lawyer assigned", description: "Your lawyer can review the case and discuss next steps." },
+  { status: "RESOLVED", label: "Resolved", description: "The case is closed and its documents are read-only." },
+];
 
-  // 2. Calculation for progress bar and active markers
-  const activeIndex = isResolved ? 5 : (status === "ASSIGNED" ? 3 : 1);
-  const progressWidth = (activeIndex / (steps.length - 1)) * 100;
-
+function CaseStages({ status }) {
+  const current = stages.findIndex((stage) => stage.status === status);
   return (
-    <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100 mb-6">
-      <div className="relative flex justify-between items-center">
-        
-        {/* Background Line */}
-        <div className="absolute top-1/2 left-0 w-full h-1 bg-slate-100 -translate-y-1/2 z-0"></div>
-        
-        {/* Progress Line (Blue) */}
-        <div 
-          className="absolute top-1/2 left-0 h-1 bg-blue-600 -translate-y-1/2 z-10 transition-all duration-1000"
-          style={{ width: `${Math.min(progressWidth, 100)}%` }}
-        ></div>
-
-        {/* Timeline Steps */}
-        {steps.map((step, index) => {
-          // A step is completed if it's behind the active index or if the case is resolved
-          const isCompleted = isResolved || index < activeIndex;
-
-          return (
-            <div key={index} className="relative z-20 flex flex-col items-center gap-2">
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center border-4 transition-colors ${
-                isCompleted 
-                  ? "bg-blue-600 border-blue-200 text-white" 
-                  : "bg-white border-slate-100 text-slate-300"
-              }`}>
-                {isCompleted ? <CheckCircle size={18} /> : <span className="text-xs font-bold">{index + 1}</span>}
-              </div>
-              <p className={`text-[10px] font-black tracking-tighter uppercase ${
-                isCompleted ? "text-blue-600" : "text-slate-300"
-              }`}>
-                {step.label}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <ol className={styles.stages}>
+      {stages.map(({ label, description }, index) => (
+        <li key={label} aria-current={index === current ? "step" : undefined} className={styles.stage}>
+          <span className={styles.marker} data-complete={index < current}>
+            {index < current && <Check size={16} />}
+          </span>
+          <div><strong>{label}</strong><p>{description}</p></div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -70,169 +35,175 @@ export default function CaseDetailsPage() {
   const { id } = useParams();
   const { user } = useAuthStore();
   const router = useRouter();
-  
-  const [caseDetails, setCaseDetails] = useState(null);
+  const [detail, setDetail] = useState(null);
   const [documents, setDocuments] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isUploading, setIsUploading] = useState(false);
-
-  const isResolved = caseDetails?.status === "RESOLVED";
+  const [message, setMessage] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const caseUrl = `${apiBase}/api/cases`;
+  const chatUrl = `/dashboard/chat/${id}`;
 
   useEffect(() => {
-    if (!user) return router.push("/login");
-
-    const fetchCaseAndDocs = async () => {
-      try {
-        const [caseRes, docsRes] = await Promise.all([
-          axios.get(`https://caseroute-backend.onrender.com/api/cases/single/${id}`),
-          axios.get(`https://caseroute-backend.onrender.com/api/cases/${id}/documents`)
-        ]);
-        setCaseDetails(caseRes.data);
-        setDocuments(docsRes.data);
-      } catch (error) {
-        console.error("Error fetching case data:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchCaseAndDocs();
-  }, [id, user, router]);
-
-  const handleFileUpload = async (e) => {
-    if (isResolved) return;
-    const file = e.target.files[0];
-    if (!file) return;
-
-    setIsUploading(true);
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      try {
-        await axios.post(`https://caseroute-backend.onrender.com/api/cases/${id}/documents`, {
-          fileName: file.name,
-          fileType: file.type,
-          fileData: reader.result,
-          userId: user.id
-        });
-        const res = await axios.get(`https://caseroute-backend.onrender.com/api/cases/${id}/documents`);
-        setDocuments(res.data);
-      } catch (err) {
-        alert("Upload failed.");
-      } finally {
-        setIsUploading(false);
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleDelete = async (docId) => {
-    if (isResolved) return;
-    if (!window.confirm("Remove this document?")) return;
-    try {
-      await axios.delete(`https://caseroute-backend.onrender.com/api/cases/documents/${docId}`);
-      setDocuments(documents.filter(doc => doc.id !== docId));
-    } catch (err) {
-      alert("Delete failed.");
+    if (!user) {
+      router.replace("/login");
+      return;
     }
-  };
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      try {
+        const [{ data }, { data: files }] = await Promise.all([
+          axios.get(`${caseUrl}/single/${id}`, { signal }),
+          axios.get(`${caseUrl}/${id}/documents`, { signal }),
+        ]);
+        setDetail(data);
+        setDocuments(files);
+        setLoadError("");
+        if (data.lawyerId) {
+          const response = await axios.get(`${apiBase}/api/messages/${id}`, { signal }).catch(() => null);
+          setMessage(response?.data.findLast((item) => item.senderId === data.lawyerId) ?? null);
+        } else {
+          setMessage(null);
+        }
+      } catch (error) {
+        if (!signal.aborted) setLoadError(error.response?.data?.error || "Could not load this case.");
+      }
+    }
+    load();
+    window.addEventListener("focus", load);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", load);
+    };
+  }, [caseUrl, id, router, user]);
 
-  if (isLoading) return <div className="p-10 text-center text-gray-400 font-bold uppercase animate-pulse">Synchronizing Vault...</div>;
+  const resolved = detail?.status === "RESOLVED";
+  const latestDocument = documents[0];
+  const lawyer = detail?.lawyer?.name;
+  const initials = (user?.name || "Client").trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+
+  async function openDocument(docId) {
+    setActionError("");
+    try {
+      const { data } = await axios.get(`${caseUrl}/documents/view/${docId}`);
+      const response = await fetch(data.fileData);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = data.fileName;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setActionError("Could not download this document.");
+    }
+  }
+
+  async function uploadDocument(event) {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file || resolved) return;
+    setUploading(true);
+    setActionError("");
+    try {
+      const fileData = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const { data } = await axios.post(`${caseUrl}/${id}/documents`, {
+        fileName: file.name, fileType: file.type || "application/octet-stream", fileData, userId: user.id,
+      });
+      setDocuments((files) => [data, ...files]);
+    } catch (error) {
+      setActionError(error.response?.data?.error || "Could not upload this document.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function deleteDocument(docId) {
+    if (resolved || !window.confirm("Remove this document?")) return;
+    setActionError("");
+    try {
+      await axios.delete(`${caseUrl}/documents/${docId}`);
+      setDocuments((files) => files.filter((file) => file.id !== docId));
+    } catch {
+      setActionError("Could not remove this document.");
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-8">
-      <div className="max-w-4xl mx-auto space-y-6">
-        
-        <button onClick={() => router.push("/dashboard/user")} className="flex items-center gap-2 text-gray-400 hover:text-blue-600 font-bold transition uppercase text-xs tracking-widest">
-          <ArrowLeft size={16} /> Back to Dashboard
-        </button>
-
-        {/* PROGRESS TIMELINE */}
-        <CaseTimeline status={caseDetails?.status} />
-
-        {/* Case Header */}
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
-          <div className="flex justify-between items-center mb-4">
-            <h1 className="text-2xl font-black text-gray-900 tracking-tight">{caseDetails?.title}</h1>
-            <div className="flex items-center gap-2 bg-slate-50 px-3 py-1 rounded-full border border-slate-100">
-              <Clock size={12} className="text-blue-50" />
-              <span className="text-[10px] font-bold text-slate-500 uppercase">Ref: {id}</span>
-            </div>
-          </div>
-          <p className="text-gray-500 text-sm leading-relaxed">{caseDetails?.description}</p>
-        </div>
-
-        {/* SECURE DOCUMENT VAULT */}
-        <div className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden">
-          <div className="bg-slate-900 p-6 rounded-t-2xl flex justify-between items-center">
-            <div className="flex items-center gap-4">
-              <div className="bg-blue-600/20 p-3 rounded-xl">
-                <Shield size={24} className="text-blue-500" />
-              </div>
-              <div>
-                <h3 className="text-white font-bold text-lg">Secure Document Vault</h3>
-                <p className="text-slate-400 text-xs font-medium uppercase tracking-widest">
-                  {isResolved ? "Archived - Read Only Access" : "End-to-End Encrypted Storage"}
-                </p>
-              </div>
-            </div>
-
-            <label className={`flex items-center gap-2 px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest transition-all cursor-pointer ${
-              isResolved 
-                ? "bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700" 
-                : "bg-blue-600 text-white hover:bg-blue-700 active:scale-95 shadow-lg shadow-blue-900/20"
-            }`}>
-              {isResolved ? (
-                <>
-                  <Lock size={16} />
-                  File Locked
-                </>
-              ) : (
-                <>
-                  {isUploading ? <Loader2 className="animate-spin" size={16} /> : <Upload size={16} />}
-                  {isUploading ? "Uploading..." : "Add Evidence"}
-                  <input type="file" className="hidden" onChange={handleFileUpload} disabled={isUploading || isResolved} />
-                </>
+    <div className={styles.workspace}>
+      <header className={styles.header}>
+        <Link href="/dashboard/user" className={styles.brand}>CaseRoute</Link>
+        <nav aria-label="Case navigation">
+          <Link href="/dashboard/user" className={styles.selected}>My cases</Link>
+          {lawyer && <Link href={chatUrl}>Messages</Link>}
+        </nav>
+        <span className={styles.avatar} title={user?.name}>{initials}</span>
+      </header>
+      <main className={styles.main}>
+        <div className={styles.crumb}><Link href="/dashboard/user">My cases</Link><span aria-hidden="true"> / </span>Case {id}</div>
+        {loadError ? <p role="alert">{loadError}</p> : !detail ? <p role="status">Loading case…</p> : (
+          <div className={styles.layout}>
+            <aside className={styles.panel}>
+              <p className={styles.reference}>Case {id}</p>
+              <h1>{detail.title}</h1>
+              <dl className={styles.facts}>
+                <div><dt>Lawyer</dt><dd>{lawyer || "Awaiting assignment"}</dd></div>
+                {detail.category && <div><dt>Matter type</dt><dd>{detail.category}</dd></div>}
+                {detail.urgency && <div><dt>Priority</dt><dd>{detail.urgency.toLowerCase()}</dd></div>}
+              </dl>
+              <h2>Case stages</h2>
+              <CaseStages status={detail.status} />
+            </aside>
+            <div className={styles.content}>
+              <section className={styles.hero}>
+                <Building2 className={styles.art} size={250} strokeWidth={0.65} aria-hidden="true" />
+                <span className={styles.badge}>{resolved ? "Case closed" : "Next action"}</span>
+                <h2>{resolved ? "Review your case archive" : latestDocument ? "Review your case documents" : lawyer ? "Contact your lawyer" : "Prepare your case documents"}</h2>
+                <p>{detail.description}</p>
+                {latestDocument ? (
+                  <button className={styles.action} onClick={() => openDocument(latestDocument.id)}>Download latest document <ArrowUpRight size={17} /></button>
+                ) : lawyer && !resolved ? (
+                  <Link className={styles.action} href={chatUrl}>Open messages <ArrowUpRight size={17} /></Link>
+                ) : !resolved && <a className={styles.action} href="#case-documents">Go to documents <ArrowUpRight size={17} /></a>}
+              </section>
+              {lawyer && (
+                <section className={`${styles.panel} ${styles.message}`} aria-label="Lawyer messages">
+                  <span className={styles.fileIcon}><MessageSquare size={21} /></span>
+                  <div><h2>{lawyer}</h2><p>{message?.text || "Open your case conversation to see messages."}</p></div>
+                  <Link className={styles.outline} href={chatUrl}>{message ? "Reply" : "Open messages"}</Link>
+                </section>
               )}
-            </label>
+              <section id="case-documents" className={styles.panel}>
+                <div className={styles.sectionHeading}>
+                  <h2>Documents</h2>
+                  {!resolved && <label className={styles.outline}>
+                    <Upload size={16} /> {uploading ? "Uploading…" : "Upload"}
+                    <input className="sr-only" type="file" onChange={uploadDocument} disabled={uploading} />
+                  </label>}
+                </div>
+                {actionError && <p role="alert">{actionError}</p>}
+                {documents.length === 0 && <p>No documents have been added to this case.</p>}
+                <ul>
+                  {documents.map((doc) => (
+                    <li key={doc.id} className={styles.file}>
+                      <span className={styles.fileIcon}><FileText size={20} /></span>
+                      <div><strong>{doc.fileName}</strong><p>{new Date(doc.createdAt).toLocaleDateString()}</p></div>
+                      <button className={styles.iconButton} aria-label={`Download ${doc.fileName}`} onClick={() => openDocument(doc.id)}><ArrowUpRight size={20} /></button>
+                      {!resolved && <button className={styles.iconButton} aria-label={`Remove ${doc.fileName}`} onClick={() => deleteDocument(doc.id)}><Trash2 size={17} /></button>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
           </div>
-
-          <div className="p-6">
-            {documents.length === 0 ? (
-              <div className="text-center py-16 border-2 border-dashed border-gray-50 rounded-2xl">
-                <File className="mx-auto text-gray-100 mb-4" size={64} />
-                <p className="text-gray-300 text-xs font-bold uppercase tracking-widest">No documents in vault</p>
-              </div>
-            ) : (
-              <div className="grid gap-3">
-                {documents.map((doc) => (
-                  <div key={doc.id} className="flex justify-between items-center p-5 bg-white rounded-2xl border border-gray-100 hover:border-blue-100 hover:shadow-md transition-all duration-300">
-                    <div className="flex items-center gap-4">
-                      <div className="p-3 bg-blue-50 rounded-xl">
-                        <File className="text-blue-600" size={20} />
-                      </div>
-                      <div>
-                        <p className="text-sm font-black text-gray-800">{doc.fileName}</p>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase">
-                          {new Date(doc.createdAt).toLocaleDateString()} • {doc.fileType.split('/')[1] || 'binary'}
-                        </p>
-                      </div>
-                    </div>
-                    {!isResolved && (
-                      <button 
-                        onClick={() => handleDelete(doc.id)}
-                        className="p-3 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors"
-                      >
-                        <Trash2 size={18} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-      </div>
+        )}
+      </main>
     </div>
   );
 }

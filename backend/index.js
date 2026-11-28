@@ -14,8 +14,9 @@ const io = new Server(server, {
   cors: { 
     origin: [
       "http://localhost:3000", 
-      "https://case-route.vercel.app" // Ensure this matches your ACTUAL Vercel URL
-    ], 
+      "https://case-route.vercel.app",
+      process.env.FRONTEND_URL
+    ].filter(Boolean),
     methods: ["GET", "POST"] 
   }
 });

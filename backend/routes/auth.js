@@ -1,19 +1,11 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
-const { PrismaPg } = require('@prisma/adapter-pg'); 
+const prisma = require('../db');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { Resend } = require('resend'); 
 
 const router = express.Router();
-
-const adapter = new PrismaPg({ 
-  connectionString: process.env.DATABASE_URL 
-});
-const prisma = new PrismaClient({ adapter });
-
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 // REGISTER ROUTE
 router.post('/register', async (req, res) => {
@@ -109,26 +101,42 @@ router.post('/login', async (req, res) => {
 // FORGOT PASSWORD ROUTE (API APPROACH)
 router.post('/forgot-password', async (req, res) => {
   const { email } = req.body;
+  if (typeof email !== 'string' || !email.trim()) {
+    return res.status(400).json({ error: "Enter your account email address." });
+  }
 
+  const { RESEND_API_KEY, RESEND_FROM_EMAIL, FRONTEND_URL } = process.env;
+  let resetLink;
   try {
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      return res.status(404).json({ error: "User with this email does not exist" });
-    }
+    resetLink = new URL('/reset-password', FRONTEND_URL);
+  } catch {
+    return res.status(503).json({ error: "Password reset is currently unavailable." });
+  }
+  if (!RESEND_API_KEY || !RESEND_FROM_EMAIL || !['http:', 'https:'].includes(resetLink.protocol)) {
+    return res.status(503).json({ error: "Password reset is currently unavailable." });
+  }
 
-    const resetToken = crypto.randomBytes(32).toString("hex");
-    const resetTokenExpiry = new Date(Date.now() + 3600000); 
+  const confirmation = { message: "If an account exists, a password reset email will be sent." };
+  try {
+    const user = await prisma.user.findUnique({ where: { email: email.trim() } });
+    if (!user) return res.json(confirmation);
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const resetToken = crypto.createHash('sha256').update(token).digest('hex');
+    const resetTokenExpiry = new Date(Date.now() + 3600000);
+    resetLink.searchParams.set('token', token);
 
     await prisma.user.update({
-      where: { email },
+      where: { id: user.id },
       data: { resetToken, resetTokenExpiry },
     });
 
-    const resetLink = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
-
-    const { data, error } = await resend.emails.send({
-      from: 'onboarding@resend.dev', 
-      to: email, 
+    const resend = new Resend(RESEND_API_KEY);
+    let error;
+    try {
+      ({ error } = await resend.emails.send({
+      from: RESEND_FROM_EMAIL,
+      to: user.email,
       subject: "Password Reset Request - CaseRoute",
       html: `
         <div style="font-family: Arial, sans-serif; text-align: center; padding: 20px;">
@@ -138,14 +146,18 @@ router.post('/forgot-password', async (req, res) => {
           <p style="color: #64748b; font-size: 12px;">The link expires in 1 hour.</p>
         </div>
       `,
-    });
-
-    if (error) {
-      console.error("Resend API Error:", error);
-      return res.status(500).json({ error: "Failed to send API email" });
+      }));
+    } catch (sendError) {
+      error = sendError;
     }
-
-    res.status(200).json({ message: "Password reset link sent to your email" });
+    if (error) {
+      await prisma.user.updateMany({
+        where: { id: user.id, resetToken },
+        data: { resetToken: null, resetTokenExpiry: null },
+      });
+      console.error("Resend delivery request failed:", error.name);
+    }
+    res.json(confirmation);
 
   } catch (error) {
     console.error("Forgot password error:", error);
@@ -157,30 +169,27 @@ router.post('/forgot-password', async (req, res) => {
 router.post('/reset-password', async (req, res) => {
   const { token, newPassword } = req.body;
 
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token) ||
+      typeof newPassword !== 'string' || newPassword.length < 8 || Buffer.byteLength(newPassword) > 72) {
+    return res.status(400).json({ error: "Use a valid reset link and a password between 8 characters and 72 bytes." });
+  }
+
   try {
-    const user = await prisma.user.findFirst({
-      where: {
-        resetToken: token,
-        resetTokenExpiry: {
-          gt: new Date(), 
-        },
-      },
-    });
-
-    if (!user) {
-      return res.status(400).json({ error: "Invalid or expired reset token. Please request a new link." });
-    }
-
     const hashedPassword = await bcrypt.hash(newPassword, 8);
-
-    await prisma.user.update({
-      where: { id: user.id },
+    const { count } = await prisma.user.updateMany({
+      where: {
+        resetToken: { in: [crypto.createHash('sha256').update(token).digest('hex'), token] },
+        resetTokenExpiry: { gt: new Date() },
+      },
       data: {
         password: hashedPassword,
         resetToken: null,
         resetTokenExpiry: null,
       },
     });
+    if (count !== 1) {
+      return res.status(400).json({ error: "Invalid or expired reset token. Please request a new link." });
+    }
 
     res.status(200).json({ message: "Password has been reset successfully!" });
   } catch (error) {

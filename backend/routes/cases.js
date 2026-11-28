@@ -53,7 +53,7 @@ router.put('/:id/assign', async (req, res) => {
     const { lawyerId } = req.body;
 
     const updatedCase = await prisma.case.update({
-      where: { id: parseInt(id) },
+      where: { id: parseInt(id), status: 'PENDING', lawyerId: null },
       data: {
         lawyerId: parseInt(lawyerId),
         status: 'ASSIGNED'
@@ -86,7 +86,7 @@ router.get('/single/:id', async (req, res) => {
       where: { id: parseInt(req.params.id) },
       include: { 
         lawyer: { 
-          include: { lawyerProfile: true } 
+          select: { id: true, name: true, lawyerProfile: true }
         } 
       }
     });
@@ -135,7 +135,8 @@ router.get('/:id/documents', async (req, res) => {
   try {
     const documents = await prisma.document.findMany({
       where: { caseId: parseInt(req.params.id) },
-      select: { id: true, fileName: true, fileType: true, createdAt: true }
+      select: { id: true, fileName: true, fileType: true, createdAt: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
     });
     res.json(documents);
   } catch (error) {
@@ -170,37 +171,34 @@ router.delete('/documents/:docId', async (req, res) => {
 
 // POST: Resolve and Rate a Case
 router.post('/:caseId/resolve', async (req, res) => {
+  const caseId = Number(req.params.caseId);
+  const { rating } = req.body;
+  if (!Number.isSafeInteger(caseId) || caseId < 1 || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return res.status(400).json({ error: "A valid case and a rating from 1 to 5 are required." });
+  }
+
   try {
-    const { caseId } = req.params;
-    const { rating, lawyerId } = req.body; // rating is 1-5
+    const updatedCase = await prisma.$transaction(async (tx) => {
+      const resolved = await tx.case.update({
+        where: { id: caseId, status: 'ASSIGNED', lawyerId: { not: null } },
+        data: { status: 'RESOLVED' }
+      });
 
-    // 1. Update Case Status to RESOLVED
-    await prisma.case.update({
-      where: { id: parseInt(caseId) },
-      data: { status: 'RESOLVED' }
+      const updated = await tx.$executeRaw`
+        UPDATE "LawyerProfile"
+        SET "rating" = ("rating" * "reviewCount" + ${rating}) / ("reviewCount" + 1),
+            "reviewCount" = "reviewCount" + 1
+        WHERE "userId" = ${resolved.lawyerId}
+      `;
+      if (updated !== 1) throw new Error("Assigned lawyer profile is missing");
+      return resolved;
     });
 
-    // 2. Update Lawyer's Average Rating
-    const lawyerProfile = await prisma.lawyerProfile.findUnique({
-      where: { userId: parseInt(lawyerId) }
-    });
-
-    const newReviewCount = (lawyerProfile.reviewCount || 0) + 1;
-    const currentRating = lawyerProfile.rating || 5.0;
-    
-    // Weighted Average Calculation
-    const newRating = ((currentRating * (newReviewCount - 1)) + rating) / newReviewCount;
-
-    await prisma.lawyerProfile.update({
-      where: { userId: parseInt(lawyerId) },
-      data: {
-        rating: newRating,
-        reviewCount: newReviewCount
-      }
-    });
-
-    res.json({ message: "Case resolved and lawyer rated successfully!" });
+    res.json({ message: "Case resolved and lawyer rated successfully!", case: updatedCase });
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(409).json({ error: "Only an assigned case can be resolved." });
+    }
     console.error("Resolution error:", error);
     res.status(500).json({ error: "Failed to resolve case" });
   }
