@@ -1,6 +1,6 @@
 "use client";
 
-import { apiBase } from "../../../lib/api";
+import { apiBase, authHeaders } from "../../../lib/api";
 
 import useAuthStore from "../../../store/useAuthStore";
 import { useRouter } from "next/navigation";
@@ -10,11 +10,13 @@ import Link from "next/link";
 import { MessageSquare, Briefcase, Gavel, Scale, Loader2, ShieldAlert } from "lucide-react";
 
 export default function LawyerDashboard() {
-  const { user, logout, setUser } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const router = useRouter();
 
   const [pendingCases, setPendingCases] = useState([]);
   const [activeCases, setActiveCases] = useState([]);
+  const [verification, setVerification] = useState(null);
+  const canAccept = verification === "approved";
   const [profile, setProfile] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -55,31 +57,39 @@ export default function LawyerDashboard() {
     fetchData();
   }, [user, router]);
 
-  // Real-time verification status check
   useEffect(() => {
-    const checkRealTimeStatus = async () => {
-      try {
-        const res = await axios.get(`${apiBase}/api/lawyer/profile/${user.id}`);
-        // If the backend says verified but our store says no, update the store
-        if (res.data.user.isVerified !== user.isVerified) {
-          setUser({ ...user, isVerified: res.data.user.isVerified });
-        }
-      } catch (err) {
-        console.error("Status check failed");
-      }
-    };
+    if (user?.role !== "LAWYER") return;
 
-    if (user) checkRealTimeStatus();
-  }, [user, setUser]);
+    const controller = new AbortController();
+    async function refreshVerification() {
+      try {
+        const { data } = await axios.get(`${apiBase}/api/lawyer/verification`, {
+          signal: controller.signal,
+          headers: authHeaders(),
+        });
+        setVerification(data.status);
+      } catch {
+        if (!controller.signal.aborted) setVerification(null);
+      }
+    }
+
+    refreshVerification();
+    window.addEventListener("focus", refreshVerification);
+    const interval = window.setInterval(refreshVerification, 15000);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", refreshVerification);
+      window.clearInterval(interval);
+    };
+  }, [user]);
 
   const handleAcceptCase = async (caseId) => {
-    if (!user.isVerified) return;
+    if (!canAccept) return;
     try {
       await axios.put(
         `${apiBase}/api/cases/${caseId}/assign`,
-        {
-          lawyerId: user.id,
-        },
+        null,
+        { headers: authHeaders() },
       );
       alert("Case accepted! It is now in your Active Cases.");
       window.location.reload();
@@ -143,18 +153,19 @@ export default function LawyerDashboard() {
         </div>
 
         {/* 1. VERIFICATION ALERT BANNER */}
-        {!user.isVerified && (
+        {!canAccept && (
           <div className="mb-8 bg-teal-50 border border-teal-200 p-6 rounded-2xl flex items-start gap-4">
             <div className="bg-teal-600 p-2 rounded-lg text-white">
               <ShieldAlert size={20} />
             </div>
             <div>
               <h3 className="text-slate-900 font-black uppercase text-xs tracking-widest">
-                Account Under Review
+                {verification === "rejected" ? "Verification declined" : verification === "banned" ? "Account banned" : verification === "pending" ? "Account under review" : "Verification unavailable"}
               </h3>
               <p className="text-slate-600 text-sm mt-1 leading-relaxed">
-                Your professional credentials have been submitted. You will be able to accept cases from the 
-                marketplace once the <strong>Admin</strong> verifies your ID. Usually takes 24-48 hours.
+                {verification === "rejected"
+                  ? "Contact the CaseRoute administrator about your verification decision."
+                  : "An approved lawyer account is required to accept marketplace cases."}
               </p>
             </div>
           </div>
@@ -205,7 +216,7 @@ export default function LawyerDashboard() {
         </section>
 
         {/* 3. RESTRICTED MARKETPLACE SECTION */}
-        <section className={!user.isVerified ? "opacity-60 pointer-events-none grayscale" : ""}>
+        <section className={!canAccept ? "opacity-60 pointer-events-none grayscale" : ""}>
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2">
               <Gavel className="text-amber-500" />
@@ -213,7 +224,7 @@ export default function LawyerDashboard() {
                 Case Marketplace
               </h2>
             </div>
-            {!user.isVerified && (
+            {!canAccept && (
               <span className="text-[10px] font-black text-teal-600 bg-teal-100 px-3 py-1 rounded-full uppercase">
                 Locked
               </span>
@@ -255,15 +266,15 @@ export default function LawyerDashboard() {
                     </p>
                   </div>
                   <button
-                    disabled={!user.isVerified}
+                    disabled={!canAccept}
                     onClick={() => handleAcceptCase(c.id)}
                     className={`w-full py-3 rounded-xl font-bold transition shadow-lg ${
-                      user.isVerified 
+                      canAccept
                       ? "bg-teal-900 text-white hover:bg-teal-800 shadow-slate-200"
                       : "bg-slate-200 text-slate-400 cursor-not-allowed"
                     }`}
                   >
-                    {user.isVerified ? "Accept Case" : "Verification Required"}
+                    {canAccept ? "Accept Case" : "Verification Required"}
                   </button>
                 </div>
               ))}

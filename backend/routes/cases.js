@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 // Use the single instance we created in db.js to avoid 'undefined' errors
+const { requireUser } = require('../middleware/auth');
 const prisma = require('../db'); 
 
 
@@ -47,21 +48,27 @@ router.get('/pending', async (req, res) => {
 });
 
 // PUT: Assign a case to a lawyer
-router.put('/:id/assign', async (req, res) => {
+router.put('/:id/assign', requireUser, async (req, res) => {
   try {
     const { id } = req.params;
-    const { lawyerId } = req.body;
+    const lawyerId = req.user.id;
+    const lawyer = await prisma.user.findUnique({
+      where: { id: lawyerId, role: 'LAWYER', isVerified: true, strikes: { lt: 3 } },
+      select: { id: true },
+    });
+    if (!lawyer) return res.status(403).json({ error: 'Only approved lawyers can accept cases.' });
 
     const updatedCase = await prisma.case.update({
       where: { id: parseInt(id), status: 'PENDING', lawyerId: null },
       data: {
-        lawyerId: parseInt(lawyerId),
+        lawyerId,
         status: 'ASSIGNED'
       }
     });
 
     res.status(200).json(updatedCase);
   } catch (error) {
+    if (error.code === 'P2025') return res.status(409).json({ error: "This case is no longer available." });
     res.status(500).json({ error: "Failed to assign case" });
   }
 });

@@ -13,6 +13,10 @@ router.post('/register', async (req, res) => {
 
   try {
     const normalizedRole = role || 'USER';
+    if (!['USER', 'LAWYER'].includes(normalizedRole)) {
+      return res.status(400).json({ error: "Choose a valid account role." });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 8);
     
     const user = await prisma.user.create({
@@ -75,6 +79,9 @@ router.post('/login', async (req, res) => {
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(401).json({ error: "Invalid credentials" });
+    if (user.role === 'LAWYER' && user.strikes >= 3) {
+      return res.status(403).json({ error: "This lawyer account is banned." });
+    }
 
     const token = jwt.sign(
       { id: user.id, role: user.role }, 

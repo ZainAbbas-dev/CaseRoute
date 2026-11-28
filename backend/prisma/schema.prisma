@@ -25,6 +25,7 @@ model User {
   createdAt     DateTime       @default(now())
   strikes   Int      @default(0)
   isVerified Boolean @default(false)
+  verificationRejectedAt DateTime?
 
   resetToken       String?
   resetTokenExpiry DateTime?
@@ -63,10 +64,13 @@ model Message {
   id        Int      @id @default(autoincrement())
   text      String
   senderId  Int
+  requestId String?
   sender    User     @relation(fields: [senderId], references: [id])
   caseId    Int
   case      Case     @relation(fields: [caseId], references: [id])
   createdAt DateTime @default(now())
+
+  @@unique([senderId, requestId])
 }
 
 model Document {

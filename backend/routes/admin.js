@@ -1,6 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const prisma = require('../db');
+const { requireUser, requireAdmin } = require('../middleware/auth');
+
+router.use(requireUser, requireAdmin);
+
+const lawyerFields = {
+  id: true, name: true, email: true, strikes: true, isVerified: true,
+  lawyerProfile: true,
+};
+
 
 router.get('/stats', async (req, res) => {
   try {
@@ -14,12 +23,12 @@ router.get('/stats', async (req, res) => {
 
     const lawyers = await prisma.user.findMany({
       where: { role: 'LAWYER' },
-      include: { lawyerProfile: true }
+      select: lawyerFields
     });
 
     res.json({
       stats: { totalUsers, totalCases, pendingCases: pendingCount, assignedCases: assignedCount },
-      lawyers
+      lawyers: lawyers.map((lawyer) => ({ ...lawyer, isBanned: lawyer.strikes >= 3 }))
     });
   } catch (error) {
     res.status(500).json({ error: "Failed to fetch admin stats" });
@@ -71,98 +80,57 @@ router.put('/cases/:id/reopen', async (req, res) => {
   }
 });
 
-// PUT: Issue a Strike to a Lawyer
 router.put('/lawyer/:id/strike', async (req, res) => {
+  const id = Number(req.params.id);
   try {
     const lawyer = await prisma.user.update({
-      where: { id: parseInt(req.params.id) },
-      data: { strikes: { increment: 1 } }
+      where: { id, role: 'LAWYER', strikes: { lt: 3 } },
+      data: { strikes: { increment: 1 } },
     });
-
-    // Auto-ban logic: if strikes reach 3, set account to inactive or banned
-    if (lawyer.strikes >= 3) {
-      await prisma.user.update({
-        where: { id: lawyer.id },
-        data: { isBanned: true }
-      });
-      return res.json({ message: "Lawyer reached 3 strikes and has been banned." });
-    }
-
-    res.json({ message: "Strike issued.", totalStrikes: lawyer.strikes });
+    const isBanned = lawyer.strikes >= 3;
+    const message = isBanned ? 'Lawyer reached 3 strikes and has been banned.' : 'Strike issued.';
+    res.json({ message, strikes: lawyer.strikes, isBanned });
   } catch (error) {
-    res.status(500).json({ error: "Failed to issue strike" });
+    const conflict = error.code === 'P2025';
+    res.status(conflict ? 409 : 500).json({ error: conflict ? 'This lawyer cannot receive another strike.' : 'Failed to issue strike.' });
   }
 });
 
-// PUT: Verify Lawyer Documents
-router.put('/lawyer/:id/verify', async (req, res) => {
-  try {
-    await prisma.user.update({
-      where: { id: parseInt(req.params.id) },
-      data: { isVerified: true }
-    });
-    res.json({ message: "Lawyer verified successfully!" });
-  } catch (error) {
-    res.status(500).json({ error: "Verification failed" });
-  }
-});
-
-// GET: Fetch lawyers waiting for verification
 router.get('/verification-queue', async (req, res) => {
   try {
     const queue = await prisma.user.findMany({
       where: {
         role: 'LAWYER',
         isVerified: false,
-        // Only show those who have actually uploaded a profile/ID
-        lawyerProfile: { isNot: null } 
+        verificationRejectedAt: null,
+        strikes: { lt: 3 },
+        lawyerProfile: { isNot: null },
       },
-      include: { lawyerProfile: true }
+      select: lawyerFields,
     });
     res.json(queue);
-  } catch (error) {
-    res.status(500).json({ error: "Failed to fetch verification queue" });
+  } catch {
+    res.status(500).json({ error: 'Failed to fetch verification queue.' });
   }
 });
 
-// PUT: Approve Lawyer (Verify)
-router.put('/lawyer/:id/verify', async (req, res) => {
-  try {
-    await prisma.user.update({
-      where: { id: parseInt(req.params.id) },
-      data: { isVerified: true }
-    });
-    res.json({ message: "Lawyer verified! They can now accept marketplace cases." });
-  } catch (error) {
-    res.status(500).json({ error: "Failed to verify lawyer" });
+router.put('/lawyer/:id/:decision', async (req, res) => {
+  const { decision } = req.params;
+  const id = Number(req.params.id);
+  if (!['verify', 'reject'].includes(decision) || !Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+    return res.status(400).json({ error: 'Invalid verification decision.' });
   }
-});
 
-// PUT: Issue a Strike to a Lawyer
-router.put('/lawyer/:id/strike', async (req, res) => {
   try {
-    const { id } = req.params;
-    
-    // 1. Increment strike count
-    const lawyer = await prisma.user.update({
-      where: { id: parseInt(id) },
-      data: { strikes: { increment: 1 } }
+    const { count } = await prisma.user.updateMany({
+      where: { id, role: 'LAWYER', isVerified: false, verificationRejectedAt: null, strikes: { lt: 3 } },
+      data: decision === 'verify' ? { isVerified: true } : { verificationRejectedAt: new Date() },
     });
-
-    let message = `Strike issued to ${lawyer.name}. Current strikes: ${lawyer.strikes}`;
-    
-    // 2. Auto-ban logic
-    if (lawyer.strikes >= 3) {
-      await prisma.user.update({
-        where: { id: parseInt(id) },
-        data: { isBanned: true }
-      });
-      message = `${lawyer.name} has reached 3 strikes and is now BANNED from the system.`;
-    }
-
-    res.json({ message, strikes: lawyer.strikes, isBanned: lawyer.strikes >= 3 });
+    if (!count) return res.status(409).json({ error: 'This lawyer is no longer awaiting review.' });
+    res.json({ message: decision === 'verify' ? 'Lawyer approved.' : 'Verification rejected.' });
   } catch (error) {
-    res.status(500).json({ error: "Failed to issue strike" });
+    console.error("Verification decision failed:", error);
+    res.status(500).json({ error: 'Could not save the verification decision.' });
   }
 });
 

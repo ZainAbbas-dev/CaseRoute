@@ -1,6 +1,24 @@
 const express = require('express');
 const router = express.Router();
-const prisma = require('../db'); // Ensures the database connection is available
+const prisma = require('../db');
+const { requireUser } = require('../middleware/auth');
+
+router.get('/verification', requireUser, async (req, res, next) => {
+  try {
+    const lawyer = await prisma.user.findUnique({
+      where: { id: req.user.id, role: 'LAWYER' },
+      select: { isVerified: true, verificationRejectedAt: true, strikes: true },
+    });
+    if (!lawyer) return res.status(403).json({ error: 'Lawyer access required.' });
+    const status = lawyer.strikes >= 3 ? 'banned'
+      : lawyer.isVerified ? 'approved'
+      : lawyer.verificationRejectedAt ? 'rejected' : 'pending';
+    res.json({ status });
+  } catch (error) {
+    next(error);
+  }
+});
+
 
 // PUT: Update Lawyer Professional Profile
 router.put('/profile/:userId', async (req, res) => {

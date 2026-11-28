@@ -1,6 +1,6 @@
 "use client";
 
-import { apiBase } from "../../../lib/api";
+import { apiBase, authHeaders } from "../../../lib/api";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -15,6 +15,7 @@ export default function AdminDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [stalledCases, setStalledCases] = useState([]);
   const [isActionLoading, setIsActionLoading] = useState(false);
+  const [reviewing, setReviewing] = useState(null);
   const [verificationQueue, setVerificationQueue] = useState([]);
 
   useEffect(() => {
@@ -25,10 +26,10 @@ export default function AdminDashboard() {
 
     const fetchAdminData = async () => {
       try {
-        const statsRes = await axios.get(`${apiBase}/api/admin/stats`);
+        const statsRes = await axios.get(`${apiBase}/api/admin/stats`, { headers: authHeaders() });
         setData(statsRes.data);
 
-        const stalledRes = await axios.get(`${apiBase}/api/admin/stalled-cases`);
+        const stalledRes = await axios.get(`${apiBase}/api/admin/stalled-cases`, { headers: authHeaders() });
         setStalledCases(stalledRes.data);
       } catch (err) {
         console.error("Admin Load Error:", err);
@@ -43,7 +44,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchQueue = async () => {
       try {
-        const res = await axios.get(`${apiBase}/api/admin/verification-queue`);
+        const res = await axios.get(`${apiBase}/api/admin/verification-queue`, { headers: authHeaders() });
         setVerificationQueue(res.data);
       } catch (err) {
         console.log("Error loading queue");
@@ -52,13 +53,15 @@ export default function AdminDashboard() {
     fetchQueue();
   }, []);
 
-  const handleVerify = async (id) => {
+  const handleReview = async (id, decision) => {
+    setReviewing(id);
     try {
-      await axios.put(`${apiBase}/api/admin/lawyer/${id}/verify`);
-      setVerificationQueue(prev => prev.filter(l => l.id !== id));
-      alert("Lawyer has been verified and added to the marketplace!");
-    } catch (err) {
-      alert("Verification failed.");
+      await axios.put(`${apiBase}/api/admin/lawyer/${id}/${decision}`, null, { headers: authHeaders() });
+      setVerificationQueue((queue) => queue.filter((lawyer) => lawyer.id !== id));
+    } catch (error) {
+      alert(error.response?.data?.error || "Could not save the verification decision.");
+    } finally {
+      setReviewing(null);
     }
   };
 
@@ -66,7 +69,7 @@ export default function AdminDashboard() {
     if (!confirm(`Are you sure you want to issue a strike to ${name}? Current strikes: ${currentStrikes}. At 3 strikes, they will be banned.`)) return;
 
     try {
-      const res = await axios.put(`${apiBase}/api/admin/lawyer/${id}/strike`);
+      const res = await axios.put(`${apiBase}/api/admin/lawyer/${id}/strike`, null, { headers: authHeaders() });
       alert(res.data.message);
       window.location.reload(); 
     } catch (err) {
@@ -79,7 +82,7 @@ export default function AdminDashboard() {
     
     setIsActionLoading(true);
     try {
-      await axios.put(`${apiBase}/api/admin/cases/${caseId}/reopen`);
+      await axios.put(`${apiBase}/api/admin/cases/${caseId}/reopen`, null, { headers: authHeaders() });
       setStalledCases((prev) => prev.filter((c) => c.id !== caseId));
       alert("Case has been successfully re-opened to the marketplace.");
     } catch (err) {
@@ -162,12 +165,13 @@ export default function AdminDashboard() {
 
                   <div className="p-4 bg-slate-50 border-t border-slate-100 flex gap-2">
                     <button 
-                      onClick={() => handleVerify(lawyer.id)}
+                      disabled={reviewing !== null}
+                      onClick={() => handleReview(lawyer.id, "verify")}
                       className="flex-1 bg-teal-600 text-white py-2 rounded-xl text-xs font-black hover:bg-teal-700 transition uppercase tracking-wider"
                     >
                       Approve & Verify
                     </button>
-                    <button className="px-4 py-2 border border-red-100 text-red-600 rounded-xl text-xs font-bold hover:bg-red-50 transition">
+                    <button disabled={reviewing !== null} onClick={() => handleReview(lawyer.id, "reject")} className="px-4 py-2 border border-red-100 text-red-600 rounded-xl text-xs font-bold hover:bg-red-50 transition">
                       Reject
                     </button>
                   </div>

@@ -177,6 +177,8 @@ FRONTEND_URL="http://localhost:3000"
 
 To enable password-reset email, set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to a sender on your verified Resend domain. Set `FRONTEND_URL` to the public frontend origin in deployments.
 
+For an existing deployment, apply the current Prisma schema with `npx prisma db push` from `backend` before restarting the API. The chat and verification changes add a nullable message request ID, a unique index for message retries, and a nullable lawyer rejection timestamp. Generate the updated Prisma Client in the backend build. Public signup accepts client and lawyer accounts. Provision administrator accounts through the database or another trusted administrative workflow.
+
 Run Prisma migrations and start the development server:
 
 ```bash

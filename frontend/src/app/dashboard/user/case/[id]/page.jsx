@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowUpRight, Building2, Check, FileText, MessageSquare, Trash2, Upload } from "lucide-react";
 import axios from "axios";
 import useAuthStore from "../../../../../store/useAuthStore";
-import { apiBase } from "../../../../../lib/api";
+import { apiBase, authHeaders } from "../../../../../lib/api";
 import styles from "./workspace.module.css";
 
 const stages = [
@@ -61,7 +61,7 @@ export default function CaseDetailsPage() {
         setDocuments(files);
         setLoadError("");
         if (data.lawyerId) {
-          const response = await axios.get(`${apiBase}/api/messages/${id}`, { signal }).catch(() => null);
+          const response = await axios.get(`${apiBase}/api/messages/${id}`, { signal, headers: authHeaders() }).catch(() => null);
           setMessage(response?.data.findLast((item) => item.senderId === data.lawyerId) ?? null);
         } else {
           setMessage(null);
