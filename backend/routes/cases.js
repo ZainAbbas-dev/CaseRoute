@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 // Use the single instance we created in db.js to avoid 'undefined' errors
-const { requireUser } = require('../middleware/auth');
+const { requireUser, requireLawyer } = require('../middleware/auth');
 const prisma = require('../db'); 
 
 
@@ -34,12 +34,15 @@ router.post('/', async (req, res) => {
 });
 
 // GET: Fetch all PENDING cases
-router.get('/pending', async (req, res) => {
+router.get('/pending', requireUser, requireLawyer, async (req, res) => {
+  if (!req.lawyer.isVerified || req.lawyer.strikes >= 3) {
+    return res.status(403).json({ error: 'Only approved lawyers can view marketplace cases.' });
+  }
   try {
     const pendingCases = await prisma.case.findMany({
       where: { status: 'PENDING' },
-      include: { user: { select: { name: true } } },
-      orderBy: { createdAt: 'desc' }
+      select: { id: true, title: true, description: true, category: true, urgency: true, createdAt: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
     });
     res.status(200).json(pendingCases);
   } catch (error) {
@@ -48,20 +51,21 @@ router.get('/pending', async (req, res) => {
 });
 
 // PUT: Assign a case to a lawyer
-router.put('/:id/assign', requireUser, async (req, res) => {
+router.put('/:id/assign', requireUser, requireLawyer, async (req, res) => {
   try {
-    const { id } = req.params;
-    const lawyerId = req.user.id;
-    const lawyer = await prisma.user.findUnique({
-      where: { id: lawyerId, role: 'LAWYER', isVerified: true, strikes: { lt: 3 } },
-      select: { id: true },
-    });
-    if (!lawyer) return res.status(403).json({ error: 'Only approved lawyers can accept cases.' });
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+      return res.status(400).json({ error: 'Invalid case ID.' });
+    }
+    if (!req.lawyer.isVerified || req.lawyer.strikes >= 3) {
+      return res.status(403).json({ error: 'Only approved lawyers can accept cases.' });
+    }
 
     const updatedCase = await prisma.case.update({
-      where: { id: parseInt(id), status: 'PENDING', lawyerId: null },
+      where: { id, status: 'PENDING', lawyerId: null },
+      include: { user: { select: { name: true } } },
       data: {
-        lawyerId,
+        lawyerId: req.user.id,
         status: 'ASSIGNED'
       }
     });
@@ -93,7 +97,9 @@ router.get('/single/:id', async (req, res) => {
       where: { id: parseInt(req.params.id) },
       include: { 
         lawyer: { 
-          select: { id: true, name: true, lawyerProfile: true }
+          select: { id: true, name: true, lawyerProfile: { select: {
+            specialization: true, experience: true, location: true, rating: true, reviewCount: true, profileImage: true,
+          } } }
         } 
       }
     });
@@ -105,11 +111,15 @@ router.get('/single/:id', async (req, res) => {
 });
 
 // GET: Fetch all cases for a specific lawyer
-router.get('/single/lawyer/:lawyerId', async (req, res) => {
+router.get('/single/lawyer/:lawyerId', requireUser, requireLawyer, async (req, res) => {
+  if (Number(req.params.lawyerId) !== req.user.id || req.lawyer.strikes >= 3) {
+    return res.status(403).json({ error: 'You do not have access to these cases.' });
+  }
   try {
     const activeCases = await prisma.case.findMany({
-      where: { lawyerId: parseInt(req.params.lawyerId) },
-      include: { user: { select: { name: true } } }
+      where: { lawyerId: req.user.id },
+      include: { user: { select: { name: true } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }]
     });
     res.json(activeCases);
   } catch (error) {

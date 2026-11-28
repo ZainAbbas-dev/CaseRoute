@@ -7,7 +7,7 @@ router.use(requireUser, requireAdmin);
 
 const lawyerFields = {
   id: true, name: true, email: true, strikes: true, isVerified: true,
-  lawyerProfile: true,
+  lawyerProfile: { select: { specialization: true, rating: true, reviewCount: true } },
 };
 
 
@@ -66,9 +66,12 @@ router.get('/stalled-cases', async (req, res) => {
 // ACTION: Re-open a stalled case to the marketplace
 router.put('/cases/:id/reopen', async (req, res) => {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+      return res.status(400).json({ error: 'Invalid case ID.' });
+    }
     await prisma.case.update({
-      where: { id: parseInt(id), status: 'ASSIGNED', messages: { none: {} } },
+      where: { id, status: 'ASSIGNED', messages: { none: {} } },
       data: {
         status: 'PENDING',
         lawyerId: null, // Remove the inactive lawyer
@@ -76,12 +79,18 @@ router.put('/cases/:id/reopen', async (req, res) => {
     });
     res.json({ message: "Case returned to marketplace successfully." });
   } catch (error) {
+    if (error.code === 'P2025') {
+      return res.status(409).json({ error: 'This case is no longer eligible to reopen.' });
+    }
     res.status(500).json({ error: "Failed to re-open case" });
   }
 });
 
 router.put('/lawyer/:id/strike', async (req, res) => {
   const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+    return res.status(400).json({ error: 'Invalid lawyer ID.' });
+  }
   try {
     const lawyer = await prisma.user.update({
       where: { id, role: 'LAWYER', strikes: { lt: 3 } },
@@ -106,7 +115,11 @@ router.get('/verification-queue', async (req, res) => {
         strikes: { lt: 3 },
         lawyerProfile: { isNot: null },
       },
-      select: lawyerFields,
+      select: {
+        ...lawyerFields,
+        lawyerProfile: { select: { specialization: true, barIdImageUrl: true } },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     res.json(queue);
   } catch {

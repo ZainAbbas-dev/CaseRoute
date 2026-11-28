@@ -26,4 +26,18 @@ async function requireAdmin(req, res, next) {
   }
 }
 
-module.exports = { identity, requireUser, requireAdmin };
+async function requireLawyer(req, res, next) {
+  try {
+    const lawyer = await prisma.user.findUnique({
+      where: { id: req.user.id, role: 'LAWYER' },
+      select: { isVerified: true, strikes: true },
+    });
+    if (!lawyer) return res.status(403).json({ error: 'Lawyer access required.' });
+    req.lawyer = lawyer;
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { identity, requireUser, requireAdmin, requireLawyer };

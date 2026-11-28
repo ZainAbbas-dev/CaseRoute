@@ -1,296 +1,210 @@
 "use client";
 
-import { apiBase, authHeaders } from "../../../lib/api";
-
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import useAuthStore from "../../../store/useAuthStore";
+import Image from "next/image";
 import axios from "axios";
+import { apiBase, authHeaders } from "../../../lib/api";
+import useAuthStore from "../../../store/useAuthStore";
 import WorkspaceHeader from "../_components/workspace-header";
-import { Users, FileText, ShieldAlert, CheckCircle, BarChart3, Clock, RotateCcw, Loader2 } from "lucide-react";
+import styles from "../_components/desk.module.css";
+
+const resources = {
+  stats: ["/stats", "Dashboard totals and lawyer registry"],
+  queue: ["/verification-queue", "Verification queue"],
+  stalled: ["/stalled-cases", "Stalled cases"],
+};
 
 export default function AdminDashboard() {
   const { user } = useAuthStore();
   const router = useRouter();
-  const [data, setData] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [stalledCases, setStalledCases] = useState([]);
-  const [isActionLoading, setIsActionLoading] = useState(false);
-  const [reviewing, setReviewing] = useState(null);
-  const [verificationQueue, setVerificationQueue] = useState([]);
+  const [records, setRecords] = useState({});
+  const [errors, setErrors] = useState({});
+  const [revision, setRevision] = useState(0);
+  const [busy, setBusy] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+  const isAdmin = user?.role === "ADMIN";
 
   useEffect(() => {
-    if (!user || user.role !== "ADMIN") {
-      router.push("/login");
+    if (!isAdmin) {
+      router.replace("/login");
       return;
     }
+    const controller = new AbortController();
+    const options = { signal: controller.signal, headers: authHeaders() };
+    for (const [key, [path, label]] of Object.entries(resources)) {
+      axios.get(`${apiBase}/api/admin${path}`, options)
+        .then(({ data }) => {
+          if (controller.signal.aborted) return;
+          setRecords((previous) => ({ ...previous, [key]: data }));
+          setErrors((previous) => ({ ...previous, [key]: "" }));
+        })
+        .catch((error) => {
+          if (controller.signal.aborted) return;
+          setErrors((previous) => ({ ...previous, [key]: error.response?.data?.error || `${label} could not load.` }));
+        });
+    }
+    return () => controller.abort();
+  }, [isAdmin, revision, router]);
 
-    const fetchAdminData = async () => {
-      try {
-        const statsRes = await axios.get(`${apiBase}/api/admin/stats`, { headers: authHeaders() });
-        setData(statsRes.data);
+  const refresh = () => setRevision((value) => value + 1);
 
-        const stalledRes = await axios.get(`${apiBase}/api/admin/stalled-cases`, { headers: authHeaders() });
-        setStalledCases(stalledRes.data);
-      } catch (err) {
-        console.error("Admin Load Error:", err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchAdminData();
-  }, [user, router]);
-
-  useEffect(() => {
-    const fetchQueue = async () => {
-      try {
-        const res = await axios.get(`${apiBase}/api/admin/verification-queue`, { headers: authHeaders() });
-        setVerificationQueue(res.data);
-      } catch (err) {
-        console.log("Error loading queue");
-      }
-    };
-    fetchQueue();
-  }, []);
-
-  const handleReview = async (id, decision) => {
-    setReviewing(id);
+  async function runAction(section, path, updateRecords) {
+    if (busy) return;
+    setBusy(path);
+    setFeedback(null);
     try {
-      await axios.put(`${apiBase}/api/admin/lawyer/${id}/${decision}`, null, { headers: authHeaders() });
-      setVerificationQueue((queue) => queue.filter((lawyer) => lawyer.id !== id));
+      const { data } = await axios.put(`${apiBase}/api/admin${path}`, null, { headers: authHeaders() });
+      setRecords((previous) => updateRecords(previous, data));
+      setFeedback({ section, text: data.message });
+      refresh();
     } catch (error) {
-      alert(error.response?.data?.error || "Could not save the verification decision.");
+      setFeedback({ section, error: true, text: error.response?.data?.error || "Could not complete this action. Try again." });
+      if (error.response?.status === 409) refresh();
     } finally {
-      setReviewing(null);
+      setBusy(null);
     }
-  };
+  }
 
-  const handleIssueStrike = async (id, name, currentStrikes) => {
-    if (!confirm(`Are you sure you want to issue a strike to ${name}? Current strikes: ${currentStrikes}. At 3 strikes, they will be banned.`)) return;
+  function reviewLawyer(id, decision) {
+    runAction("queue", `/lawyer/${id}/${decision}`, (previous) => ({
+      ...previous, queue: previous.queue.filter((lawyer) => lawyer.id !== id),
+    }));
+  }
 
-    try {
-      const res = await axios.put(`${apiBase}/api/admin/lawyer/${id}/strike`, null, { headers: authHeaders() });
-      alert(res.data.message);
-      window.location.reload(); 
-    } catch (err) {
-      alert("Failed to issue strike.");
-    }
-  };
+  function issueStrike(lawyer) {
+    if (!confirm(`Issue a strike to ${lawyer.name}? Three strikes block new sign-ins and case assignments.`)) return;
+    runAction("stats", `/lawyer/${lawyer.id}/strike`, (previous, data) => ({
+      ...previous,
+      stats: {
+        ...previous.stats,
+        lawyers: previous.stats.lawyers.map((item) => item.id === lawyer.id
+          ? { ...item, strikes: data.strikes, isBanned: data.isBanned } : item),
+      },
+    }));
+  }
 
-  const handleReopenCase = async (caseId) => {
-    if (!confirm("Are you sure you want to remove this lawyer and return the case to the marketplace?")) return;
-    
-    setIsActionLoading(true);
-    try {
-      await axios.put(`${apiBase}/api/admin/cases/${caseId}/reopen`, null, { headers: authHeaders() });
-      setStalledCases((prev) => prev.filter((c) => c.id !== caseId));
-      alert("Case has been successfully re-opened to the marketplace.");
-    } catch (err) {
-      console.error("Reopen Error:", err);
-      alert("Failed to re-open case.");
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
+  function reopenCase(item) {
+    if (!confirm(`Return “${item.title}” to the marketplace?`)) return;
+    runAction("stalled", `/cases/${item.id}/reopen`, (previous) => ({
+      ...previous, stalled: previous.stalled.filter((entry) => entry.id !== item.id),
+    }));
+  }
 
-  if (!user || user.role !== "ADMIN") return null;
-  if (isLoading) return (
-    <>
-      <WorkspaceHeader />
-      <main className="flex flex-col items-center justify-center gap-3 py-24 text-teal-800" role="status">
-        <Loader2 className="animate-spin" size={32} aria-hidden="true" />
-        <p>Loading dashboard…</p>
-      </main>
-    </>
-  );
+  if (!isAdmin) return null;
 
-  return (
-    <>
-      <WorkspaceHeader />
-      <main className="mx-auto max-w-7xl p-6 md:p-10">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight text-[#12342f]">Admin dashboard</h1>
-          <p className="mt-1 text-slate-600">Manage lawyer verification and marketplace cases.</p>
-        </div>
+  function notice(section) {
+    if (feedback?.section !== section) return null;
+    return <p className={`${styles.notice} ${feedback.error ? styles.error : ""}`} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>;
+  }
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
-          <StatCard icon={<Users className="text-teal-600"/>} label="Total Users" value={data?.stats.totalUsers} />
-          <StatCard icon={<FileText className="text-purple-600"/>} label="Total Cases" value={data?.stats.totalCases} />
-          <StatCard icon={<ShieldAlert className="text-amber-600"/>} label="Pending" value={data?.stats.pendingCases} />
-          <StatCard icon={<CheckCircle className="text-green-600"/>} label="Assigned" value={data?.stats.assignedCases} />
-        </div>
-
-        {/* SECTION: VERIFICATION QUEUE */}
-        <section id="verification" className="mb-12">
-          <div className="flex items-center gap-2 mb-6">
-            <div className="bg-teal-100 p-2 rounded-lg text-teal-600">
-              <CheckCircle size={20} />
-            </div>
-            <h2 className="text-xl font-bold text-slate-900">Verification Queue</h2>
-            <span className="bg-teal-600 text-white text-[10px] px-2 py-0.5 rounded-full font-black">
-              {verificationQueue.length} NEW
-            </span>
-          </div>
-
-          {verificationQueue.length === 0 ? (
-            <div className="bg-white p-8 rounded-2xl border border-slate-100 text-center text-slate-400 font-medium italic">
-              No lawyers currently waiting for verification.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {verificationQueue.map((lawyer) => (
-                <div key={lawyer.id} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
-                  <div className="p-6 flex-1">
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h3 className="text-lg font-black text-slate-900">{lawyer.name}</h3>
-                        <p className="text-xs text-slate-500 font-bold">{lawyer.email}</p>
-                      </div>
-                      <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-1 rounded font-black uppercase">
-                        {lawyer.lawyerProfile?.specialization || "General"}
-                      </span>
-                    </div>
-
-                    <div className="bg-slate-50 border border-dashed border-slate-200 rounded-xl h-32 flex justify-center items-center mb-4">
-                      {lawyer.lawyerProfile?.barIdImageUrl ? (
-                        <img src={lawyer.lawyerProfile.barIdImageUrl} className="h-full w-full object-contain p-2" alt="Bar ID" />
-                      ) : (
-                        <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">No Document Image Provided</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="p-4 bg-slate-50 border-t border-slate-100 flex gap-2">
-                    <button 
-                      disabled={reviewing !== null}
-                      onClick={() => handleReview(lawyer.id, "verify")}
-                      className="flex-1 bg-teal-600 text-white py-2 rounded-xl text-xs font-black hover:bg-teal-700 transition uppercase tracking-wider"
-                    >
-                      Approve & Verify
-                    </button>
-                    <button disabled={reviewing !== null} onClick={() => handleReview(lawyer.id, "reject")} className="px-4 py-2 border border-red-100 text-red-600 rounded-xl text-xs font-bold hover:bg-red-50 transition">
-                      Reject
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* SECTION: STALLED CASES MONITOR */}
-        <div id="stalled-cases" className="mb-10">
-          <div className="flex items-center gap-2 mb-4">
-            <Clock className="text-red-500" size={20} />
-            <h2 className="text-xl font-bold text-gray-800">Stalled Cases Monitor</h2>
-            <span className="ml-2 px-2 py-0.5 bg-red-100 text-red-600 text-[10px] font-black rounded-full uppercase">Action Required</span>
-          </div>
-          
-          {stalledCases.length === 0 ? (
-            <div className="bg-white p-10 rounded-2xl border border-dashed border-gray-300 text-center text-gray-400 font-medium">
-              No stalled cases detected. All lawyers are actively communicating.
-            </div>
-          ) : (
-            <div className="grid gap-4">
-              {stalledCases.map((c) => (
-                <div key={c.id} className="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-l-red-500 border border-gray-200 flex justify-between items-center hover:shadow-md transition">
-                  <div>
-                    <h3 className="font-bold text-gray-900">{c.title}</h3>
-                    <div className="flex gap-4 mt-1 text-[10px] font-black uppercase tracking-widest text-gray-400">
-                      <span>Client: {c.user?.name}</span>
-                      <span className="text-red-400">Lawyer: {c.lawyer?.name} (No Response)</span>
-                    </div>
-                  </div>
-                  <button 
-                    disabled={isActionLoading}
-                    onClick={() => handleReopenCase(c.id)}
-                    className="flex items-center gap-2 bg-teal-900 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-teal-800 transition disabled:opacity-50"
-                  >
-                    <RotateCcw size={14} />
-                    Re-open to Marketplace
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Lawyer Management Table */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-          <div className="p-6 border-b border-gray-100 flex items-center gap-2">
-            <BarChart3 className="text-gray-400" />
-            <h2 className="text-xl font-bold text-gray-800">Lawyer Registry</h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-gray-50 text-gray-400 text-xs uppercase font-bold">
-                <tr>
-                  <th className="p-4">Name</th>
-                  <th className="p-4">Rating</th>
-                  <th className="p-4">Strikes</th>
-                  <th className="p-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="text-sm text-slate-700">
-                {data?.lawyers.map((lawyer) => (
-                  <tr key={lawyer.id} className="border-b border-gray-50 hover:bg-gray-50 transition">
-                    <td className="p-4 font-semibold text-slate-900">{lawyer.name}</td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-1">
-                        <span className="text-amber-500 text-lg">★</span>
-                        {lawyer.lawyerProfile?.rating?.toFixed(1) || "5.0"}
-                        <span className="text-[10px] text-slate-400 font-medium">({lawyer.lawyerProfile?.reviewCount || 0})</span>
-                      </div>
-                    </td>
-                    <td className="p-4">
-                      <div className="flex gap-1">
-                        {[1, 2, 3].map((s) => (
-                          <div 
-                            key={s} 
-                            className={`w-3 h-3 rounded-full ${s <= lawyer.strikes ? 'bg-red-600' : 'bg-slate-200'}`}
-                            title={`${lawyer.strikes} Strikes`}
-                          ></div>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="p-4 text-right flex justify-end gap-2">
-                      {!lawyer.isBanned && (
-                        <button 
-                          onClick={() => handleIssueStrike(lawyer.id, lawyer.name, lawyer.strikes)}
-                          className="p-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100 transition"
-                          title="Issue Warning/Strike"
-                        >
-                          <ShieldAlert size={18} />
-                        </button>
-                      )}
-                      <span className={`px-2 py-1 rounded text-[10px] font-black uppercase ${
-                        lawyer.isBanned ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-700'
-                      }`}>
-                        {lawyer.isBanned ? 'Banned' : 'Active'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      </main>
-    </>
-  );
-}
-
-function StatCard({ icon, label, value }) {
-  return (
-    <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 flex items-center gap-4 hover:border-slate-300 transition group">
-      <div className="p-3 bg-gray-50 rounded-xl group-hover:bg-slate-100 transition">{icon}</div>
-      <div>
-        <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">{label}</p>
-        <p className="text-2xl font-black text-gray-900">{value ?? 0}</p>
+  function loadError(key) {
+    return (
+      <div className={`${styles.notice} ${styles.error}`} role="alert">
+        {errors[key]} <button type="button" className={styles.secondary} onClick={refresh}>Retry</button>
       </div>
-    </div>
+    );
+  }
+
+  const totals = records.stats?.stats;
+  const metrics = [
+    ["Total users", totals?.totalUsers], ["Total cases", totals?.totalCases],
+    ["Marketplace cases", totals?.pendingCases], ["Assigned cases", totals?.assignedCases],
+  ];
+
+  return (
+    <>
+      <WorkspaceHeader />
+      <main className={styles.desk}>
+        <div className={styles.hero}>
+          <div>
+            <h1>Admin dashboard</h1>
+            <p>Manage lawyer verification, stalled cases, and account strikes.</p>
+          </div>
+          <a className={styles.heroLink} href="#verification">Open verification queue</a>
+        </div>
+
+        {errors.stats ? loadError("stats") : (
+          <dl className={styles.metrics}>
+            {metrics.map(([label, value]) => (
+              <div key={label} className={styles.metric}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>
+            ))}
+          </dl>
+        )}
+
+        <div className={styles.sections}>
+          <section id="verification" className={styles.section} aria-labelledby="verification-title">
+            <div className={styles.headerRow}>
+              <h2 id="verification-title">Verification Queue</h2>
+              {records.queue && !errors.queue && <span className={styles.tag}>{records.queue.length} pending</span>}
+            </div>
+            {notice("queue")}
+            {errors.queue ? loadError("queue") : !records.queue ? <p role="status">Loading verification queue…</p>
+              : records.queue.length === 0 ? <p>No lawyers are awaiting a decision.</p> : (
+                <ul className={styles.grid}>
+                  {records.queue.map((lawyer) => (
+                    <li key={lawyer.id} className={styles.card}>
+                      <div>
+                        <h3>{lawyer.name}</h3>
+                        <p>{lawyer.email}</p>
+                        <p>{lawyer.lawyerProfile?.specialization || "General"}</p>
+                      </div>
+                      {lawyer.lawyerProfile?.barIdImageUrl ? (
+                        <Image unoptimized src={lawyer.lawyerProfile.barIdImageUrl} width={520} height={145} alt={`Bar ID for ${lawyer.name}`} />
+                      ) : <p>Bar ID image unavailable.</p>}
+                      <div className={styles.actions}>
+                        <button type="button" className={styles.button} disabled={busy !== null} onClick={() => reviewLawyer(lawyer.id, "verify")}>Approve &amp; Verify</button>
+                        <button type="button" className={styles.danger} disabled={busy !== null} onClick={() => reviewLawyer(lawyer.id, "reject")}>Reject</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+          </section>
+
+          <section id="stalled-cases" className={styles.section} aria-labelledby="stalled-title">
+            <div className={styles.headerRow}><h2 id="stalled-title">Stalled Cases Monitor</h2></div>
+            {notice("stalled")}
+            {errors.stalled ? loadError("stalled") : !records.stalled ? <p role="status">Loading stalled cases…</p>
+              : records.stalled.length === 0 ? <p>No assigned cases are waiting for a first message.</p> : (
+                <ul>
+                  {records.stalled.map((item) => (
+                    <li key={item.id} className={styles.row}>
+                      <div><h3>{item.title}</h3><p>{item.user?.name || "Client"} · {item.lawyer?.name || "Lawyer"}</p></div>
+                      <button type="button" className={styles.secondary} disabled={busy !== null} onClick={() => reopenCase(item)}>Re-open to Marketplace</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+          </section>
+
+          <section className={styles.section} aria-labelledby="registry-title">
+            <div className={styles.headerRow}><h2 id="registry-title">Lawyer Registry</h2></div>
+            {notice("stats")}
+            {errors.stats ? <p>Could not load the lawyer registry.</p> : !records.stats ? <p role="status">Loading registry…</p>
+              : records.stats.lawyers.length === 0 ? <p>No lawyers have registered.</p> : (
+                <div className={styles.table}>
+                  <table>
+                    <thead><tr><th scope="col">Lawyer</th><th scope="col">Rating</th><th scope="col">Strikes</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                    <tbody>
+                      {records.stats.lawyers.map((lawyer) => (
+                        <tr key={lawyer.id}>
+                          <td><strong>{lawyer.name}</strong><p>{lawyer.email}</p></td>
+                          <td>{lawyer.lawyerProfile?.reviewCount ? lawyer.lawyerProfile.rating.toFixed(1) : "—"}</td>
+                          <td>{lawyer.strikes} / 3</td>
+                          <td><span className={`${styles.tag} ${lawyer.isBanned ? styles.warning : ""}`}>
+                            {lawyer.isBanned ? "Banned" : lawyer.isVerified ? "Verified" : "Unverified"}
+                          </span></td>
+                          <td>{!lawyer.isBanned && <button type="button" className={styles.secondary} disabled={busy !== null} onClick={() => issueStrike(lawyer)} aria-label={`Issue strike to ${lawyer.name}`}>Issue strike</button>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+          </section>
+        </div>
+      </main>
+    </>
   );
 }

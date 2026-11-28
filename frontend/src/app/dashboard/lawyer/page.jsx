@@ -1,67 +1,70 @@
 "use client";
 
-import { apiBase, authHeaders } from "../../../lib/api";
-
-import useAuthStore from "../../../store/useAuthStore";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import axios from "axios";
+import { Briefcase, MessageSquare } from "lucide-react";
+import { apiBase, authHeaders } from "../../../lib/api";
+import useAuthStore from "../../../store/useAuthStore";
 import WorkspaceHeader from "../_components/workspace-header";
-import { MessageSquare, Briefcase, Gavel, Loader2, ShieldAlert } from "lucide-react";
+import styles from "../_components/desk.module.css";
+
+const verificationLabels = {
+  pending: "Account under review",
+  rejected: "Verification declined",
+  banned: "Account banned",
+};
 
 export default function LawyerDashboard() {
   const { user } = useAuthStore();
   const router = useRouter();
-
-  const [pendingCases, setPendingCases] = useState([]);
-  const [activeCases, setActiveCases] = useState([]);
+  const [cases, setCases] = useState(null);
+  const [pending, setPending] = useState(null);
   const [verification, setVerification] = useState(null);
+  const [errors, setErrors] = useState({});
+  const [feedback, setFeedback] = useState(null);
+  const [accepting, setAccepting] = useState(null);
+  const [revision, setRevision] = useState(0);
+  const isLawyer = user?.role === "LAWYER";
   const canAccept = verification === "approved";
-  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    if (!user || user.role !== "LAWYER") {
-      router.push("/login");
+    if (!isLawyer) {
+      router.replace("/login");
       return;
     }
-
-    const fetchData = async () => {
-      try {
-        // 1. Fetch Open Marketplace Cases
-        const pendingRes = await axios.get(
-          `${apiBase}/api/cases/pending`,
-        );
-        setPendingCases(pendingRes.data);
-
-        // 2. Fetch Active Cases for this lawyer
-        const activeRes = await axios.get(
-          `${apiBase}/api/cases/single/lawyer/${user.id}`,
-        );
-        setActiveCases(activeRes.data);
-
-      } catch (error) {
-        console.error("Error fetching lawyer data:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [user, router]);
+    const controller = new AbortController();
+    const options = { headers: authHeaders(), signal: controller.signal };
+    axios.get(`${apiBase}/api/cases/single/lawyer/${user.id}`, options)
+      .then(({ data }) => {
+        setCases(data);
+        setErrors((previous) => ({ ...previous, cases: "" }));
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setErrors((previous) => ({ ...previous, cases: error.response?.data?.error || "Could not load your cases." }));
+      });
+    return () => controller.abort();
+  }, [isLawyer, revision, router, user?.id]);
 
   useEffect(() => {
-    if (user?.role !== "LAWYER") return;
-
-    const controller = new AbortController();
+    if (!isLawyer) return;
+    let request;
     async function refreshVerification() {
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
       try {
         const { data } = await axios.get(`${apiBase}/api/lawyer/verification`, {
-          signal: controller.signal,
-          headers: authHeaders(),
+          signal: controller.signal, headers: authHeaders(),
         });
+        if (controller.signal.aborted) return;
         setVerification(data.status);
+        setErrors((previous) => ({ ...previous, verification: "" }));
       } catch {
-        if (!controller.signal.aborted) setVerification(null);
+        if (controller.signal.aborted) return;
+        setVerification(null);
+        setErrors((previous) => ({ ...previous, verification: "Could not check your verification status." }));
       }
     }
 
@@ -69,175 +72,140 @@ export default function LawyerDashboard() {
     window.addEventListener("focus", refreshVerification);
     const interval = window.setInterval(refreshVerification, 15000);
     return () => {
-      controller.abort();
+      request?.abort();
       window.removeEventListener("focus", refreshVerification);
       window.clearInterval(interval);
     };
-  }, [user]);
+  }, [isLawyer, revision]);
 
-  const handleAcceptCase = async (caseId) => {
+  useEffect(() => {
     if (!canAccept) return;
-    try {
-      await axios.put(
-        `${apiBase}/api/cases/${caseId}/assign`,
-        null,
-        { headers: authHeaders() },
-      );
-      alert("Case accepted! It is now in your Active Cases.");
-      window.location.reload();
-    } catch (error) {
-      console.error("Error accepting case", error);
-    }
-  };
+    const controller = new AbortController();
+    axios.get(`${apiBase}/api/cases/pending`, { signal: controller.signal, headers: authHeaders() })
+      .then(({ data }) => {
+        setPending(data);
+        setErrors((previous) => ({ ...previous, marketplace: "" }));
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setErrors((previous) => ({ ...previous, marketplace: error.response?.data?.error || "Could not load the marketplace." }));
+      });
+    return () => controller.abort();
+  }, [canAccept, revision]);
 
-  if (!user) return null;
+  async function acceptCase(caseId) {
+    if (!canAccept || accepting !== null) return;
+    setAccepting(caseId);
+    setFeedback(null);
+    try {
+      const { data } = await axios.put(`${apiBase}/api/cases/${caseId}/assign`, null, { headers: authHeaders() });
+      setCases((previous) => [data, ...(previous ?? []).filter((item) => item.id !== caseId)]);
+      setPending((previous) => previous?.filter((item) => item.id !== caseId));
+      setFeedback({ text: "Case accepted. It now appears under Your Active Cases." });
+      setRevision((value) => value + 1);
+    } catch (error) {
+      setFeedback({ error: true, text: error.response?.data?.error || "Could not accept this case. Try again." });
+      if ([403, 409].includes(error.response?.status)) setRevision((value) => value + 1);
+    } finally {
+      setAccepting(null);
+    }
+  }
+
+  if (!isLawyer) return null;
+  const active = cases?.filter((item) => item.status === "ASSIGNED") ?? [];
+  const resolved = cases?.filter((item) => item.status === "RESOLVED") ?? [];
+  const retry = () => setRevision((value) => value + 1);
 
   return (
-    <div className="min-h-screen bg-background">
+    <>
       <WorkspaceHeader />
-
-      <main className="p-6 max-w-6xl mx-auto">
-        {/* Welcome Section */}
-        <div className="mb-10">
-          <h1 className="text-3xl font-bold tracking-tight text-[#12342f]">
-            Welcome, Advocate {user.name.split(" ")[0]}
-          </h1>
-          <p className="text-slate-500 font-medium">
-            Manage your active cases and client communications from your unified
-            dashboard.
-          </p>
+      <main className={styles.desk}>
+        <div className={styles.hero}>
+          <div>
+            <h1>Lawyer dashboard</h1>
+            <p>Manage your cases and communicate with clients.</p>
+          </div>
+          <Link className={styles.heroLink} href="/dashboard/lawyer/profile">Edit professional profile</Link>
         </div>
 
-        {/* 1. VERIFICATION ALERT BANNER */}
-        {!canAccept && (
-          <div className="mb-8 bg-teal-50 border border-teal-200 p-6 rounded-2xl flex items-start gap-4">
-            <div className="bg-teal-600 p-2 rounded-lg text-white">
-              <ShieldAlert size={20} />
-            </div>
-            <div>
-              <h3 className="text-slate-900 font-black uppercase text-xs tracking-widest">
-                {verification === "rejected" ? "Verification declined" : verification === "banned" ? "Account banned" : verification === "pending" ? "Account under review" : "Verification unavailable"}
-              </h3>
-              <p className="text-slate-600 text-sm mt-1 leading-relaxed">
-                {verification === "rejected"
-                  ? "Contact the CaseRoute administrator about your verification decision."
-                  : "An approved lawyer account is required to accept marketplace cases."}
-              </p>
-            </div>
+        <dl className={styles.metrics}>
+          <div className={styles.metric}><dt>Active cases</dt><dd>{cases ? active.length : "—"}</dd></div>
+          <div className={styles.metric}><dt>Resolved cases</dt><dd>{cases ? resolved.length : "—"}</dd></div>
+          <div className={styles.metric}><dt>Marketplace openings</dt><dd>{canAccept && pending ? pending.length : "—"}</dd></div>
+        </dl>
+
+        {errors.verification ? (
+          <div className={`${styles.notice} ${styles.error}`} role="alert">
+            {errors.verification} <button type="button" className={styles.secondary} onClick={retry}>Retry</button>
+          </div>
+        ) : !canAccept && (
+          <div className={styles.notice} role="status">
+            <strong>{verificationLabels[verification] || "Checking verification…"}</strong>
+            {verification === "rejected" && <Link className={styles.secondary} href="/dashboard/lawyer/profile">Submit a new bar ID</Link>}
+            {verification === "pending" && <span>Marketplace access opens when an administrator approves your profile.</span>}
           </div>
         )}
 
-        {/* 2. ACTIVE CASES SECTION */}
-        <section className="mb-12">
-          <div className="flex items-center gap-2 mb-6">
-            <Briefcase className="text-teal-600" />
-            <h2 className="text-xl font-bold text-slate-800">
-              Your Active Cases
-            </h2>
-          </div>
+        <div className={styles.sections}>
+          <section className={styles.section} aria-labelledby="active-cases-title">
+            <div className={styles.headerRow}><h2 id="active-cases-title">Your Active Cases</h2><Briefcase size={20} aria-hidden="true" /></div>
+            {errors.cases ? (
+              <div className={`${styles.notice} ${styles.error}`} role="alert">
+                {errors.cases} <button type="button" className={styles.secondary} onClick={retry}>Retry</button>
+              </div>
+            ) : cases === null ? <p role="status">Loading your cases…</p> : active.length === 0 ? (
+              <p>No cases are currently assigned to you.</p>
+            ) : <ul>{active.map((item) => <CaseRow key={item.id} item={item} router={router} />)}</ul>}
+          </section>
 
-          {isLoading ? (
-            <div className="flex justify-center p-12">
-              <Loader2 className="animate-spin text-slate-300" size={40} />
-            </div>
-          ) : activeCases.length === 0 ? (
-            <div className="bg-white p-10 rounded-2xl border border-dashed border-slate-200 text-center text-slate-400 font-medium">
-              No active cases. Accept a case from the marketplace to get
-              started.
-            </div>
-          ) : (
-            <div className="grid gap-4">
-              {activeCases.map((c) => (
-                <div
-                  key={c.id}
-                  className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex justify-between items-center hover:shadow-md transition"
-                >
-                  <div>
-                    <h3 className="font-bold text-slate-800">{c.title}</h3>
-                    <p className="text-xs text-slate-400 font-semibold uppercase tracking-wider">
-                      Client: {c.user?.name}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => router.push(`/dashboard/chat/${c.id}`)}
-                    className="flex items-center gap-2 bg-teal-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-teal-700 transition shadow-lg shadow-teal-100"
-                  >
-                    <MessageSquare size={16} />
-                    Open Chat
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* 3. RESTRICTED MARKETPLACE SECTION */}
-        <section id="marketplace" className={!canAccept ? "opacity-60 pointer-events-none grayscale" : ""}>
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-2">
-              <Gavel className="text-amber-500" />
-              <h2 className="text-xl font-bold text-slate-800">
-                Case Marketplace
-              </h2>
-            </div>
-            {!canAccept && (
-              <span className="text-[10px] font-black text-teal-600 bg-teal-100 px-3 py-1 rounded-full uppercase">
-                Locked
-              </span>
+          <section id="marketplace" className={styles.section} aria-labelledby="marketplace-title">
+            <div className={styles.headerRow}><h2 id="marketplace-title">Case Marketplace</h2></div>
+            {feedback && (
+              <div className={`${styles.notice} ${feedback.error ? styles.error : ""}`} role={feedback.error ? "alert" : "status"}>{feedback.text}</div>
             )}
-          </div>
-
-          {isLoading ? (
-            <div className="flex justify-center p-12">
-              <Loader2 className="animate-spin text-slate-300" size={40} />
-            </div>
-          ) : pendingCases.length === 0 ? (
-            <p className="text-slate-400 font-medium bg-white p-6 rounded-2xl border border-slate-100 text-center">
-              No new cases available at the moment.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {pendingCases.map((c) => (
-                <div
-                  key={c.id}
-                  className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between"
-                >
-                  <div className="mb-4">
-                    <div className="flex justify-between items-start mb-2">
-                      <h3 className="text-lg font-bold text-slate-800">
-                        {c.title}
-                      </h3>
-                      <span
-                        className={`px-2.5 py-1 text-[10px] font-black rounded-full uppercase tracking-tighter ${
-                          c.urgency === "HIGH"
-                            ? "bg-red-100 text-red-600"
-                            : "bg-amber-100 text-amber-600"
-                        }`}
-                      >
-                        {c.urgency || "Normal"}
-                      </span>
-                    </div>
-                    <p className="text-sm text-slate-500 mb-4 line-clamp-2 leading-relaxed">
-                      {c.description}
-                    </p>
-                  </div>
-                  <button
-                    disabled={!canAccept}
-                    onClick={() => handleAcceptCase(c.id)}
-                    className={`w-full py-3 rounded-xl font-bold transition shadow-lg ${
-                      canAccept
-                      ? "bg-teal-900 text-white hover:bg-teal-800 shadow-slate-200"
-                      : "bg-slate-200 text-slate-400 cursor-not-allowed"
-                    }`}
-                  >
-                    {canAccept ? "Accept Case" : "Verification Required"}
-                  </button>
+            {!canAccept ? <p>Only approved lawyers can view and accept marketplace cases.</p>
+              : errors.marketplace ? (
+                <div className={`${styles.notice} ${styles.error}`} role="alert">
+                  {errors.marketplace} <button type="button" className={styles.secondary} onClick={retry}>Retry</button>
                 </div>
-              ))}
-            </div>
+              ) : pending === null ? <p role="status">Loading marketplace cases…</p> : pending.length === 0 ? (
+                <p>No cases are available right now.</p>
+              ) : (
+                <ul className={styles.grid}>
+                  {pending.map((item) => (
+                    <li key={item.id} className={styles.card}>
+                      <div className={styles.headerRow}>
+                        <h3>{item.title}</h3>
+                        {item.urgency && <span className={`${styles.tag} ${item.urgency === "HIGH" ? styles.warning : ""}`}>{item.urgency} priority</span>}
+                      </div>
+                      <p>{item.description}</p>
+                      <button type="button" className={styles.button} disabled={accepting !== null} onClick={() => acceptCase(item.id)}>
+                        {accepting === item.id ? "Accepting…" : "Accept Case"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+          </section>
+
+          {resolved.length > 0 && (
+            <section className={styles.section} aria-labelledby="resolved-cases-title">
+              <div className={styles.headerRow}><h2 id="resolved-cases-title">Resolved cases</h2></div>
+              <ul>{resolved.map((item) => <CaseRow key={item.id} item={item} router={router} />)}</ul>
+            </section>
           )}
-        </section>
+        </div>
       </main>
-    </div>
+    </>
+  );
+}
+
+function CaseRow({ item, router }) {
+  return (
+    <li className={styles.row}>
+      <div><h3>{item.title}</h3><p>{item.user?.name || "Client"}</p></div>
+      <button type="button" className={styles.secondary} onClick={() => router.push(`/dashboard/chat/${item.id}`)}>
+        <MessageSquare size={16} aria-hidden="true" /> Open Chat
+      </button>
+    </li>
   );
 }
