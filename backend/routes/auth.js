@@ -7,6 +7,11 @@ const { Resend } = require('resend');
 
 const router = express.Router();
 
+// Auth can serve existing accounts while the separate lawyer-review migration rolls out.
+const accountFields = {
+  id: true, name: true, email: true, role: true, isVerified: true, strikes: true,
+};
+
 // REGISTER ROUTE
 router.post('/register', async (req, res) => {
   const { name, email, password, role } = req.body;
@@ -25,8 +30,8 @@ router.post('/register', async (req, res) => {
         email,
         password: hashedPassword,
         role: normalizedRole,
-        isVerified: normalizedRole === 'ADMIN',
       },
+      select: accountFields,
     });
 
     if (normalizedRole === 'LAWYER') {
@@ -48,14 +53,7 @@ router.post('/register', async (req, res) => {
     res.status(201).json({
       message: "Registration successful!",
       token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        isVerified: user.isVerified,
-        strikes: user.strikes
-      }
+      user
     });
   } catch (error) {
     console.error("Registration Error:", error);
@@ -71,13 +69,15 @@ router.post('/login', async (req, res) => {
   const { email, password } = req.body;
 
   try {
-    const user = await prisma.user.findUnique({
+    const account = await prisma.user.findUnique({
       where: { email },
+      select: { ...accountFields, password: true },
     });
 
-    if (!user) return res.status(404).json({ error: "User not found" });
+    if (!account) return res.status(404).json({ error: "User not found" });
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    const { password: passwordHash, ...user } = account;
+    const isMatch = await bcrypt.compare(password, passwordHash);
     if (!isMatch) return res.status(401).json({ error: "Invalid credentials" });
     if (user.role === 'LAWYER' && user.strikes >= 3) {
       return res.status(403).json({ error: "This lawyer account is banned." });
@@ -89,18 +89,9 @@ router.post('/login', async (req, res) => {
       { expiresIn: '1d' }
     );
 
-    res.json({
-      token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        isVerified: user.isVerified, 
-        strikes: user.strikes        
-      }
-    });
+    res.json({ token, user });
   } catch (error) {
+    console.error("Login failed:", error.code || error.name);
     res.status(500).json({ error: "Server error" });
   }
 });
@@ -125,7 +116,10 @@ router.post('/forgot-password', async (req, res) => {
 
   const confirmation = { message: "If an account exists, a password reset email will be sent." };
   try {
-    const user = await prisma.user.findUnique({ where: { email: email.trim() } });
+    const user = await prisma.user.findUnique({
+      where: { email: email.trim() },
+      select: { id: true, email: true },
+    });
     if (!user) return res.json(confirmation);
 
     const token = crypto.randomBytes(32).toString('hex');
@@ -136,6 +130,7 @@ router.post('/forgot-password', async (req, res) => {
     await prisma.user.update({
       where: { id: user.id },
       data: { resetToken, resetTokenExpiry },
+      select: { id: true },
     });
 
     const resend = new Resend(RESEND_API_KEY);
