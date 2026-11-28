@@ -1,135 +1,71 @@
 "use client";
 
-import { apiBase } from "../../lib/api";
-
-import { useState, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, Loader2, KeyRound } from "lucide-react";
-import axios from "axios";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import axios from "axios";
+import { apiBase } from "../../lib/api";
+import { AuthField, AuthScreen, AuthSubmit } from "../_auth/appearance";
+import styles from "../_auth/auth.module.css";
 
 function ResetPasswordForm() {
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const token = useSearchParams().get("token");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token"); // URL se token nikalne ke liye
-  const router = useRouter();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const newPassword = form.get("password");
+    if (new TextEncoder().encode(newPassword).length > 72) return setError("Use a password of at most 72 bytes.");
+    if (newPassword !== form.get("confirmPassword")) return setError("Passwords do not match.");
 
-    if (!token) {
-      alert("Invalid request. No token found in URL.");
-      return;
-    }
-
-    if (password.length < 8) {
-      alert("Password must be at least 8 characters long.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      alert("Passwords do not match. Please try again.");
-      return;
-    }
-
+    setError("");
     setLoading(true);
     try {
-        
-      await axios.post(`${apiBase}/api/auth/reset-password`, {
-        token,
-        newPassword: password,
-      });
-      
+      await axios.post(`${apiBase}/api/auth/reset-password`, { token, newPassword });
       setSuccess(true);
     } catch (error) {
-      alert(error.response?.data?.error || "Failed to reset password. Token might be expired.");
+      setError(error.response?.data?.error || "Could not reset your password. Please try again.");
     } finally {
       setLoading(false);
     }
-  };
+  }
 
   if (success) {
     return (
-      <div className="text-center space-y-4">
-        <div className="p-4 bg-green-100 rounded-full text-green-700 w-16 h-16 flex items-center justify-center mx-auto mb-4">
-          <Lock size={32} />
-        </div>
-        <h2 className="text-2xl font-black text-slate-900 tracking-tight">Password Reset!</h2>
-        <p className="text-slate-500 font-medium">Your password has been successfully updated.</p>
-        <Link 
-          href="/login"
-          className="mt-6 w-full inline-block bg-teal-900 text-white py-4 rounded-2xl font-bold hover:bg-teal-800 transition-all shadow-lg"
-        >
-          Proceed to Sign In
-        </Link>
-      </div>
+      <AuthScreen title="Password reset" description="You can now sign in with your new password.">
+        <p className={styles.footer}><Link href="/login" className={styles.link}>Proceed to sign in</Link></p>
+      </AuthScreen>
+    );
+  }
+
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) {
+    return (
+      <AuthScreen title="Invalid reset link" description="Request a new link to reset your password.">
+        <p className={styles.footer}><Link href="/forgot-password" className={styles.link}>Request a new link</Link></p>
+      </AuthScreen>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="text-center mb-8">
-        <div className="p-4 bg-slate-100 rounded-full text-slate-900 mx-auto w-16 h-16 flex items-center justify-center mb-4 border border-slate-200">
-          <KeyRound size={28} />
-        </div>
-        <h1 className="text-2xl font-black text-slate-900 tracking-tight">Create New Password</h1>
-        <p className="text-slate-500 text-sm font-medium mt-2">Enter your new password below.</p>
-      </div>
-
-      <div className="space-y-2">
-        <label className="text-xs font-bold text-slate-500 uppercase tracking-wide ml-1">New Password</label>
-        <div className="relative">
-          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-          <input
-            type="password"
-            required
-            className="w-full pl-12 pr-4 py-4 bg-white border border-slate-300 rounded-2xl outline-none focus:ring-2 focus:ring-slate-900 transition-all text-slate-900 placeholder:text-slate-400"
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <label className="text-xs font-bold text-slate-500 uppercase tracking-wide ml-1">Confirm New Password</label>
-        <div className="relative">
-          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-          <input
-            type="password"
-            required
-            className="w-full pl-12 pr-4 py-4 bg-white border border-slate-300 rounded-2xl outline-none focus:ring-2 focus:ring-slate-900 transition-all text-slate-900 placeholder:text-slate-400"
-            placeholder="••••••••"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-          />
-        </div>
-      </div>
-
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full bg-teal-900 text-white py-4 rounded-2xl font-bold hover:bg-teal-800 transition-all shadow-lg flex justify-center items-center gap-2 disabled:opacity-70"
-      >
-        {loading ? <Loader2 className="animate-spin" size={20} /> : null}
-        {loading ? "Updating..." : "Reset Password"}
-      </button>
-    </form>
+    <AuthScreen title="Choose a new password" description="Use at least eight characters.">
+      <form className={styles.form} onSubmit={handleSubmit}>
+        <AuthField label="New password" name="password" type="password" autoComplete="new-password" minLength={8} />
+        <AuthField label="Confirm new password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} />
+        {error && <p role="alert" className={styles.error}>{error}</p>}
+        <AuthSubmit busy={loading}>{loading ? "Saving password…" : "Reset password"}</AuthSubmit>
+      </form>
+      <p className={styles.footer}><Link href="/forgot-password" className={styles.link}>Request a new link</Link></p>
+    </AuthScreen>
   );
 }
 
 export default function ResetPasswordPage() {
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6 font-sans">
-      <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-10 border border-slate-200">
-        <Suspense fallback={<div className="flex justify-center"><Loader2 className="animate-spin text-slate-900" size={32} /></div>}>
-          <ResetPasswordForm />
-        </Suspense>
-      </div>
-    </div>
+    <Suspense fallback={<AuthScreen title="Reset password"><p role="status" className={styles.notice}>Loading…</p></AuthScreen>}>
+      <ResetPasswordForm />
+    </Suspense>
   );
 }
