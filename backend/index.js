@@ -28,7 +28,13 @@ app.use(cors({ origin: allowedOrigin }));
 app.get('/healthz', (_, res) => res.json({ ok: true }));
 app.get('/readyz', async (_, res) => {
   try {
-    await require('./db').$queryRaw`SELECT 1`;
+    await require('./db').$queryRaw`
+      SELECT
+        (SELECT "emailVerifiedAt" FROM "User" LIMIT 1),
+        (SELECT "storageState" FROM "Document" LIMIT 1),
+        (SELECT id FROM "Session" LIMIT 1),
+        (SELECT "userId" FROM "AssistantQuota" LIMIT 1)
+    `;
     res.json({ ok: true });
   } catch { res.status(503).json({ ok: false }); }
 });

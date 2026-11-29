@@ -317,8 +317,15 @@ targets only those fixtures. The frontend checks are `npm run lint` and
 `npm run build`. The GitHub verification workflow provisions a separate test
 database and runs these checks.
 
+For an existing Render service connected to GitHub, use branch `main`, root
+directory `backend`, Node 24, build command `npm ci --include=dev && npm run build`,
+start command `npm start`, and health check path `/readyz`. Before starting the
+new release, apply the pending migrations to the production database using the
+upgrade steps above. Keep the Vercel project on branch `main` with root directory
+`frontend`.
+
 The API exposes `/healthz` for process liveness and `/readyz` for database
-connectivity. Set `FRONTEND_URL` to the exact frontend origin for API and
+connectivity and required schema checks. Set `FRONTEND_URL` to the exact frontend origin for API and
 Socket.IO requests. Use HTTPS and preserve WebSocket upgrades in production.
 Back up PostgreSQL and the private bucket together, retain object versions
 where supported, and periodically verify that restored metadata points to

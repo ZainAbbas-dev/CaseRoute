@@ -5,6 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test",
+    "build": "prisma generate",
+    "start": "node index.js",
     "dev": "nodemon index.js"
   },
   "keywords": [],
