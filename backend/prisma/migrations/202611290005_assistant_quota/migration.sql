@@ -1,0 +1,5 @@
+CREATE TABLE "AssistantQuota" (
+  "userId" INTEGER PRIMARY KEY REFERENCES "User"(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  "windowStart" TIMESTAMP(3) NOT NULL,
+  "requests" INTEGER NOT NULL CHECK ("requests" BETWEEN 1 AND 5)
+);

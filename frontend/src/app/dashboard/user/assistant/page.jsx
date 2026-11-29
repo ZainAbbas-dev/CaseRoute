@@ -44,6 +44,7 @@ export default function LegalAssistantPage() {
       const { data } = await axios.post(`${base}/${thread.id}/messages`, { question, consent }, options);
       setCurrent({ ...thread, messages: [...thread.messages, data] });
       setQuestion("");
+      setConsent(false);
     });
   }
 
@@ -56,20 +57,22 @@ export default function LegalAssistantPage() {
         <div className={styles.sections}>
           <section className={styles.section}>
             <div className={styles.headerRow}><h2>Conversations</h2>
-              <button className={styles.secondary} type="button" disabled={busy} onClick={() => { setCurrent(null); setQuestion(""); setError(""); }}>New conversation</button>
+              <button className={styles.secondary} type="button" disabled={busy} onClick={() => { setCurrent(null); setQuestion(""); setConsent(false); setError(""); }}>New conversation</button>
             </div>
             {!threads ? !error && <p role="status">Loading conversations…</p> : threads.length ? <ul>{threads.map((thread) => (
               <li className={styles.row} key={thread.id}>
                 <button className={styles.secondary} type="button" disabled={busy} onClick={() => perform(async (options) => {
                   const { data } = await axios.get(`${base}/${thread.id}`, options);
                   setCurrent(data);
+                  setQuestion("");
+                  setConsent(false);
                 })}>{thread.title}</button>
                 <button className={styles.danger} type="button" disabled={busy} onClick={() => {
                   if (!confirm("Delete this conversation?")) return;
                   perform(async (options) => {
                     await axios.delete(`${base}/${thread.id}`, options);
                     setThreads((items) => items.filter((item) => item.id !== thread.id));
-                    if (current?.id === thread.id) setCurrent(null);
+                    if (current?.id === thread.id) { setCurrent(null); setQuestion(""); setConsent(false); }
                   });
                 }}>Delete</button>
               </li>
@@ -78,9 +81,9 @@ export default function LegalAssistantPage() {
           <section className={styles.section}>
             <h2>{current?.title || "Ask a legal information question"}</h2>
             {current?.messages.map((entry) => <article className={`${styles.card} mt-3`} key={entry.id}>
-              <h3>{entry.question}</h3>
+              <h3 className="break-words">{entry.question}</h3>
               {entry.answer.excerpts.map((source, index) => <div key={index}>
-                <blockquote className="border-l-2 border-teal-200 pl-3">{source.quote}</blockquote>
+                <blockquote className="break-words border-l-2 border-teal-200 pl-3">{source.quote}</blockquote>
                 <a className="underline" href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
                 <small className="block">Reviewed {source.reviewedAt.slice(0, 10)}</small>
               </div>)}

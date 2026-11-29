@@ -1,0 +1,51 @@
+name: Verify CaseRoute
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: caseroute_ci
+          POSTGRES_PASSWORD: ci-fixture-only
+          POSTGRES_DB: caseroute_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U caseroute_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Migrate and test backend
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://caseroute_ci:ci-fixture-only@localhost:5432/caseroute_ci
+          ASSISTANT_TEST_DATABASE_URL: postgresql://caseroute_ci:ci-fixture-only@localhost:5432/caseroute_ci
+        run: |
+          npm ci
+          npx prisma migrate deploy
+          npx prisma generate
+          npm test
+      - name: Lint and build frontend
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:5000
+        run: |
+          npm ci
+          npm run lint
+          npm run build

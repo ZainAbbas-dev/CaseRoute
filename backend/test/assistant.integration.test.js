@@ -1,0 +1,86 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const express = require('express');
+const { once } = require('node:events');
+const { randomUUID } = require('node:crypto');
+
+const database = process.env.ASSISTANT_TEST_DATABASE_URL;
+test('assistant provider, privacy, context, failures, deletion, and quota operate through HTTP', { skip: !database }, async () => {
+  process.env.DATABASE_URL = database;
+  const prisma = require('../db');
+  const { createSession } = require('../services/session');
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'caseroute-assistant-'));
+  const evidence = 'Synthetic tenancy fixture used only for this integration test, with no legal proposition.';
+  const sourceFile = path.join(directory, 'sources.json');
+  await fs.writeFile(sourceFile, JSON.stringify([{ url: 'https://na.gov.pk/', title: 'Synthetic tenancy fixture', excerpt: evidence, reviewedAt: new Date().toISOString() }]));
+  const fixture = express();
+  fixture.use(express.json());
+  const requests = [];
+  fixture.post('/v1/chat/completions', (req, res) => {
+    const input = JSON.parse(req.body.messages[1].content);
+    requests.push(input);
+    if (input.question.includes('timeout')) return setTimeout(() => res.json({}), 1000);
+    if (input.question.includes('usage')) return res.status(429).json({ error: { message: 'fixture usage limit' } });
+    const quote = input.question.includes('invented') ? 'Invented law must never appear in an answer.' : evidence;
+    res.json({ choices: [{ message: { content: JSON.stringify({ excerpts: [{ index: 0, quote }], specialty: 'property' }) } }] });
+  });
+  const provider = fixture.listen(0, '127.0.0.1');
+  await once(provider, 'listening');
+  Object.assign(process.env, { OPENAI_API_KEY: 'fixture-only', LEGAL_AI_MODEL: 'fixture',
+    LEGAL_AI_BASE_URL: 'http://127.0.0.1:' + provider.address().port + '/v1', LEGAL_SOURCES_FILE: sourceFile,
+    LEGAL_AI_TIMEOUT_MS: '250' });
+  const app = express();
+  app.use(express.json());
+  app.use('/assistant', require('../routes/assistant'));
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const users = [];
+  const base = 'http://127.0.0.1:' + server.address().port + '/assistant';
+  const call = (url, token, method = 'GET', data) => fetch(base + url, { method,
+    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    ...(data && { body: JSON.stringify(data) }),
+  });
+  try {
+    for (let index = 0; index < 2; index++) {
+      users.push(await prisma.user.create({ data: { name: 'Assistant fixture', email: randomUUID() + '@example.test',
+        password: 'unused-test-only', emailVerifiedAt: new Date() }, select: { id: true } }));
+    }
+    const [owner, outsider] = await Promise.all(users.map(({ id }) => createSession(id)));
+    const created = await call('', owner, 'POST', { title: 'Fixture' });
+    const thread = '/' + (await created.json()).id;
+    const messages = thread + '/messages';
+    const ask = (question, consent = true) => call(messages, owner, 'POST', { question, consent });
+    assert.equal((await call(thread, outsider)).status, 404);
+    assert.equal((await call(thread, outsider, 'DELETE')).status, 404);
+    assert.equal((await call(messages, outsider, 'POST', { question: 'tenancy', consent: true })).status, 404);
+    assert.equal((await ask('tenancy', false)).status, 400);
+    assert.equal(requests.length, 0);
+    assert.equal((await (await ask('tenancy')).json()).answer.excerpts[0].quote, evidence);
+    assert.deepEqual((await (await ask('tenancy invented')).json()).answer.excerpts, []);
+    assert.deepEqual(requests[1].previousQuestions, ['tenancy']);
+    assert.deepEqual(Object.keys(requests[1]).sort(), ['previousQuestions', 'question', 'sources']);
+    assert.equal((await ask('tenancy timeout')).status, 504);
+    assert.equal((await ask('tenancy usage')).status, 503);
+    const unsupported = await ask('astronomy');
+    assert.deepEqual((await unsupported.json()).answer.excerpts, []);
+    assert.equal(requests.length, 4);
+    assert.equal((await ask('tenancy')).status, 429);
+    await prisma.$executeRaw`UPDATE "AssistantQuota" SET "windowStart" = CURRENT_TIMESTAMP - INTERVAL '2 minutes' WHERE "userId" = ${users[0].id}`;
+    const flood = await Promise.all(Array.from({ length: 8 }, () => ask('astronomy')));
+    assert.equal(flood.filter((response) => response.status === 201).length, 5);
+    assert.equal(flood.filter((response) => response.status === 429).length, 3);
+    assert.equal((await call(thread, owner, 'DELETE')).status, 204);
+    assert.equal((await call(thread, owner)).status, 404);
+  } finally {
+    server.closeAllConnections();
+    provider.closeAllConnections();
+    server.close();
+    provider.close();
+    await prisma.user.deleteMany({ where: { id: { in: users.map(({ id }) => id) } } });
+    await prisma.$disconnect();
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});

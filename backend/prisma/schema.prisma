@@ -35,6 +35,7 @@ model User {
   auditLog AuditLog[]
   sessions Session[]
   assistantThreads AssistantThread[]
+  assistantQuota AssistantQuota?
   emailVerification EmailVerification?
 
   resetToken       String?
@@ -305,4 +306,11 @@ model AssistantMessage {
   answer Json
   createdAt DateTime @default(now())
   @@index([threadId, id])
+}
+
+model AssistantQuota {
+  userId Int @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  windowStart DateTime
+  requests Int
 }

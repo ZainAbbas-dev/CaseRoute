@@ -62,3 +62,11 @@ Private S3-compatible storage, WebRTC audio calling, and broader operational har
 ## Deployment status and remaining limitations
 
 The repository includes environment configuration and setup documentation. Live AI verification requires a real provider credential and an operator-reviewed Pakistani legal corpus. The workspace proxy denied access to the official references during testing. Production bucket encryption, live email, and cross-network TURN deployment remain unverified. Existing unsupported legacy files remain access-controlled downloads pending review. Stage 4 has not started.
+
+# Final verification and legal assistant audit
+
+- Added an atomic PostgreSQL-backed per-client quota, a bounded and date-checked source corpus, deduplication of citation excerpts, provider quota and timeout handling, and per-question browser consent. Conversation recovery retrieves the most recent 100 entries in chronological order. Configured HTTP and Socket.IO origins, response headers, and database liveness/readiness checks.
+- Seven backend tests passed with the integration test enabled. The real PostgreSQL HTTP test verified cross-account read, send, and delete denial, recent-question context, fabricated citations, unsupported questions, consent, 429 handling, provider timeout, and concurrent quotas. A burst of eight requests allowed five and returned 429 for three.
+- The full Chromium workflow passed with synthetic data on PostgreSQL, SeaweedFS, ClamAV, and coturn, including assistant history and deletion, per-question consent, and layout checks at 320, 768, and 1440 pixels. Frontend lint and production build passed. The GitHub verification workflow is configured and has not been run on GitHub.
+- Live provider access and official-source verification remain release gates. There were no production AI credentials in the workspace, and its proxy returned 403 for OpenAI, Pakistan Code, and National Assembly requests. Local provider fixtures establish API behavior only. Confirm the current cited Pakistani legal text with a qualified reviewer before relying on it or releasing the assistant.
+- Production services, load and scale testing, dependency vulnerability clearance, and a full accessibility review remain outside the verified results above.

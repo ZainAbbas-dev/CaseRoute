@@ -307,3 +307,26 @@ The assistant validates that displayed legal quotations occur in the reviewed
 corpus. Answers are extractive. The provider receives the user-authored
 assistant question and recent questions from that thread after consent. Case
 documents, case records, and case messages are kept out of that request.
+
+## Release verification
+
+Run `npm test` in `backend`. Set `ASSISTANT_TEST_DATABASE_URL` to a dedicated,
+migrated test database to include the HTTP integration test. The test starts
+a local OpenAI-compatible fixture and creates synthetic accounts. Its cleanup
+targets only those fixtures. The frontend checks are `npm run lint` and
+`npm run build`. The GitHub verification workflow provisions a separate test
+database and runs these checks.
+
+The API exposes `/healthz` for process liveness and `/readyz` for database
+connectivity. Set `FRONTEND_URL` to the exact frontend origin for API and
+Socket.IO requests. Use HTTPS and preserve WebSocket upgrades in production.
+Back up PostgreSQL and the private bucket together, retain object versions
+where supported, and periodically verify that restored metadata points to
+the correct restored objects before opening the service for writes.
+
+The assistant release checks require a verified provider credential, a reviewed
+Pakistani corpus, and a human check of the cited excerpts against the current
+official documents. Local tests use synthetic material and exercise the
+integration contract. Provider requests have a 20-second default timeout,
+configurable through `LEGAL_AI_TIMEOUT_MS`. The API enforces five requests per
+minute per verified client through PostgreSQL, including concurrent requests.
