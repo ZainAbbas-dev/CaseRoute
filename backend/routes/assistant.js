@@ -158,7 +158,19 @@ router.post('/:id/messages', async (req, res, next) => {
           specialty: specialties.includes(reply.specialty) ? reply.specialty : null,
           notice: 'These excerpts are general legal information. For an explanation applied to your situation, consult a qualified lawyer.' };
       } catch (error) {
-        if (error.status === 429) return res.set('Retry-After', '60').status(503).json({ error: 'The AI provider is at its usage limit. Try again later.' });
+        if (error.status === 429) {
+          const code = error.code || error.error?.code;
+          if (code === 'insufficient_quota') {
+            console.warn('Legal assistant provider rejected the request: insufficient_quota.');
+            return res.status(503).json({ error: 'The AI provider’s API quota is exhausted. Contact the site administrator.' });
+          }
+          if (code === 'rate_limit_exceeded') {
+            console.warn('Legal assistant provider rejected the request: rate_limit_exceeded.');
+            return res.set('Retry-After', '60').status(503).json({ error: 'The AI provider is temporarily rate-limited. Try again in a minute.' });
+          }
+          console.warn('Legal assistant provider rejected the request: unclassified HTTP 429.');
+          return res.set('Retry-After', '60').status(503).json({ error: 'The AI provider is at its usage limit. Try again later.' });
+        }
         if (error instanceof OpenAI.APIConnectionTimeoutError) return res.status(504).json({ error: 'The AI provider timed out. Try again.' });
         return res.status(502).json({ error: 'The legal information provider is temporarily unavailable.' });
       }

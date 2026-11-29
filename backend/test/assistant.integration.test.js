@@ -23,7 +23,8 @@ test('assistant provider, privacy, context, failures, deletion, and quota operat
     const input = JSON.parse(req.body.messages[1].content);
     requests.push(input);
     if (input.question.includes('timeout')) return setTimeout(() => res.json({}), 1000);
-    if (input.question.includes('usage')) return res.status(429).json({ error: { message: 'fixture usage limit' } });
+    if (input.question.includes('usage')) return res.status(429).json({ error: { code: 'rate_limit_exceeded', message: 'fixture usage limit' } });
+    if (input.question.includes('billing')) return res.status(429).json({ error: { code: 'insufficient_quota', message: 'fixture billing limit' } });
     const quote = input.question.includes('invented') ? 'Invented law must never appear in an answer.' : input.sources[0].excerpt;
     res.json({ choices: [{ message: { content: JSON.stringify({ excerpts: [{ index: 0, quote }], specialty: 'property' }) } }] });
   });
@@ -68,7 +69,10 @@ test('assistant provider, privacy, context, failures, deletion, and quota operat
     assert.deepEqual(requests[1].previousQuestions, ['tenancy']);
     assert.deepEqual(Object.keys(requests[1]).sort(), ['previousQuestions', 'question', 'sources']);
     assert.equal((await ask('tenancy timeout')).status, 504);
-    assert.equal((await ask('tenancy usage')).status, 503);
+    const throttled = await ask('tenancy usage');
+    assert.equal(throttled.status, 503);
+    assert.equal(throttled.headers.get('Retry-After'), '60');
+    assert.match((await throttled.json()).error, /temporarily rate-limited/);
     const unsupported = await ask('astronomy');
     assert.deepEqual((await unsupported.json()).answer.excerpts, []);
     assert.equal(requests.length, 4);
@@ -91,6 +95,12 @@ test('assistant provider, privacy, context, failures, deletion, and quota operat
     const [{ quote, url }] = (await defaultAnswer.json()).answer.excerpts;
     assert.equal(quote, bundledSource.excerpt);
     assert.equal(url, bundledSource.url);
+    const outOfQuota = await call('/' + defaultThread.id + '/messages', owner, 'POST', {
+      question: 'Article 10A fair trial billing fixture', consent: true,
+    });
+    assert.equal(outOfQuota.status, 503);
+    assert.equal(outOfQuota.headers.get('Retry-After'), null);
+    assert.match((await outOfQuota.json()).error, /API quota is exhausted/);
   } finally {
     server.closeAllConnections();
     provider.closeAllConnections();
