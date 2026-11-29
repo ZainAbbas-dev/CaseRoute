@@ -1,6 +1,21 @@
+const { Resend } = require('resend');
+
 function authMailConfig(env = process.env) {
-  const apiKey = env.RESEND_API_KEY?.trim();
-  const from = env.RESEND_FROM_EMAIL?.trim();
+  const provider = env.AUTH_EMAIL_PROVIDER?.trim().toLowerCase() || 'resend';
+  const invalid = [];
+  let apiKey;
+  let from;
+  if (provider === 'brevo' || provider === 'resend') {
+    const prefix = provider.toUpperCase();
+    apiKey = env[`${prefix}_API_KEY`]?.trim();
+    from = env[`${prefix}_FROM_EMAIL`]?.trim();
+    if (!apiKey) invalid.push(`${prefix}_API_KEY`);
+    if (!from || (provider === 'brevo' && !/^[^@<>\s]+@[^@<>\s]+\.[^@<>\s]+$/.test(from))) {
+      invalid.push(`${prefix}_FROM_EMAIL`);
+    }
+  } else {
+    invalid.push('AUTH_EMAIL_PROVIDER');
+  }
   let origin;
   try {
     const url = new URL(env.FRONTEND_URL);
@@ -8,12 +23,34 @@ function authMailConfig(env = process.env) {
   } catch {
     // The settings reported below identify an absent or invalid URL.
   }
-  const invalid = [
-    !apiKey && 'RESEND_API_KEY',
-    !from && 'RESEND_FROM_EMAIL',
-    !origin && 'FRONTEND_URL',
-  ].filter(Boolean);
-  return { apiKey, from, origin, invalid };
+  if (!origin) invalid.push('FRONTEND_URL');
+  return { provider, apiKey, from, origin, invalid };
 }
 
-module.exports = { authMailConfig };
+async function sendAuthMail({ provider, apiKey, from }, { to, subject, text, html }) {
+  if (provider === 'resend') {
+    const { error } = await new Resend(apiKey).emails.send({ from, to, subject, text, html });
+    if (error) throw error;
+    return;
+  }
+
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': apiKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sender: { name: 'CaseRoute', email: from },
+      to: [{ email: to }],
+      subject,
+      textContent: text,
+      htmlContent: html,
+    }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(10000),
+  });
+  await response.body?.cancel();
+  if (!response.ok) {
+    throw Object.assign(new Error('Brevo rejected the email request.'), { statusCode: response.status });
+  }
+}
+
+module.exports = { authMailConfig, sendAuthMail };

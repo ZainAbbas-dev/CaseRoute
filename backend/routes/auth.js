@@ -3,9 +3,8 @@ const prisma = require('../db');
 const bcrypt = require('bcryptjs');
 const { createSession, digest } = require('../services/session');
 const { requireSession } = require('../middleware/auth');
-const { authMailConfig } = require('../services/auth-mail');
+const { authMailConfig, sendAuthMail } = require('../services/auth-mail');
 const crypto = require('crypto');
-const { Resend } = require('resend'); 
 
 const router = express.Router();
 
@@ -95,11 +94,11 @@ router.post('/forgot-password', async (req, res) => {
     return res.status(400).json({ error: "Enter your account email address." });
   }
 
-  const { apiKey, from, origin, invalid } = authMailConfig();
-  if (invalid.length) {
+  const mail = authMailConfig();
+  if (mail.invalid.length) {
     return res.status(503).json({ error: "Password reset is currently unavailable." });
   }
-  const resetLink = new URL('/reset-password', origin);
+  const resetLink = new URL('/reset-password', mail.origin);
 
   const confirmation = { message: "If an account exists, a password reset email will be sent." };
   try {
@@ -120,14 +119,11 @@ router.post('/forgot-password', async (req, res) => {
       select: { id: true },
     });
 
-    const resend = new Resend(apiKey);
-    let error;
     try {
-      ({ error } = await resend.emails.send({
-      from,
-      to: user.email,
-      subject: "Password Reset Request - CaseRoute",
-      html: `
+      await sendAuthMail(mail, {
+        to: user.email,
+        subject: "Password Reset Request - CaseRoute",
+        html: `
         <div style="font-family: Arial, sans-serif; text-align: center; padding: 20px;">
           <h2>CaseRoute Password Reset</h2>
           <p>You requested to reset your password. Click the button below to set a new password:</p>
@@ -135,16 +131,14 @@ router.post('/forgot-password', async (req, res) => {
           <p style="color: #64748b; font-size: 12px;">The link expires in 1 hour.</p>
         </div>
       `,
-      }));
-    } catch (sendError) {
-      error = sendError;
-    }
-    if (error) {
+      });
+    } catch (error) {
       await prisma.user.updateMany({
         where: { id: user.id, resetToken },
         data: { resetToken: null, resetTokenExpiry: null },
       });
-      console.error("Resend delivery request failed:", error.name);
+      const status = Number.isInteger(error?.statusCode) ? error.statusCode : 'unavailable';
+      console.warn(`Password reset delivery failed (${mail.provider}). Provider status: ${status}`);
     }
     res.json(confirmation);
 
@@ -221,11 +215,11 @@ router.post('/logout', requireSession, async (req, res, next) => {
 router.post('/verification/send', requireSession, async (req, res, next) => {
   if (req.user.emailVerifiedAt) return res.sendStatus(204);
   try {
-    const { apiKey, from, origin, invalid } = authMailConfig();
-    if (invalid.length) {
+    const mail = authMailConfig();
+    if (mail.invalid.length) {
       return res.status(503).json({ error: 'Verification email is unavailable.' });
     }
-    const link = new URL('/verify-email', origin);
+    const link = new URL('/verify-email', mail.origin);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user.id }, select: { email: true } });
     const token = crypto.randomBytes(32).toString('hex');
     const code = digest(token);
@@ -240,13 +234,12 @@ router.post('/verification/send', requireSession, async (req, res, next) => {
     if (!updated) return res.status(429).json({ error: 'Wait one minute before requesting another email.' });
     link.searchParams.set('token', token);
     try {
-      const { error } = await new Resend(apiKey).emails.send({
-        from, to: user.email, subject: 'Verify your CaseRoute email', text: link.href,
+      await sendAuthMail(mail, {
+        to: user.email, subject: 'Verify your CaseRoute email', text: link.href,
       });
-      if (error) throw error;
     } catch (error) {
       const providerStatus = Number.isInteger(error?.statusCode) ? error.statusCode : 'unavailable';
-      console.warn(`Verification email delivery failed. Provider status: ${providerStatus}`);
+      console.warn(`Verification email delivery failed (${mail.provider}). Provider status: ${providerStatus}`);
       await prisma.emailVerification.deleteMany({ where: { userId: req.user.id, digest: code } });
       return res.status(502).json({ error: 'Could not send verification email.' });
     }

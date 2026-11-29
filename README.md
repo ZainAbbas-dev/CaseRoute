@@ -146,8 +146,11 @@ CREATE TABLE "Message" (
 Use Node.js 24 and PostgreSQL. Copy `backend/.env.example` to `backend/.env` and
 `frontend/.env.example` to `frontend/.env.local`. Use your local PostgreSQL URL
 and set `FRONTEND_URL` to the frontend origin. Email verification and password
-recovery require `RESEND_API_KEY` and `RESEND_FROM_EMAIL` using a verified sender
-domain. Configure test email capture separately when running automated checks.
+recovery support Brevo and Resend. For Brevo, set `AUTH_EMAIL_PROVIDER=brevo`,
+`BREVO_API_KEY` and `BREVO_FROM_EMAIL` to the email address verified in Brevo.
+The default provider is Resend, which uses `RESEND_API_KEY` and
+`RESEND_FROM_EMAIL` from a verified sender domain. Configure test email
+capture separately when running automated checks.
 
 On a new database, run these commands in `backend`:
 
