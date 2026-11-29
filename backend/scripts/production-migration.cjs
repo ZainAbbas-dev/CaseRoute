@@ -1,5 +1,5 @@
 const { appendFileSync } = require('node:fs');
-const { randomBytes } = require('node:crypto');
+const { createDecipheriv, randomBytes } = require('node:crypto');
 const { Client } = require('pg');
 const bcrypt = require('bcryptjs');
 
@@ -131,6 +131,57 @@ async function handoff(client) {
   }
 }
 
+async function updateAdmin(client) {
+  const { userId, iv, tag, ciphertext } = JSON.parse(process.env.ADMIN_UPDATE);
+  if (!Number.isInteger(userId) || userId <= 0) throw new Error('Invalid admin ID.');
+  await client.query('BEGIN');
+  try {
+    const { rows: [admin] } = await client.query(`
+      SELECT id, email FROM public."User"
+      WHERE id = $1 AND role = 'ADMIN' AND name = 'CaseRoute Test admin'
+        AND email ~ '^caseroute-admin-[a-f0-9]{10}@example[.]com$'
+      FOR UPDATE
+    `, [userId]);
+    if (!admin) throw new Error('The provisioned admin account was not found.');
+    const { rows: sessions } = await client.query(`
+      SELECT id FROM public."Session" WHERE "userId" = $1 AND "expiresAt" > NOW()
+      ORDER BY "expiresAt" DESC LIMIT 8
+    `, [admin.id]);
+    let plaintext;
+    for (const { id } of sessions) {
+      if (!/^[a-f0-9]{64}$/.test(id)) continue;
+      try {
+        const decipher = createDecipheriv('aes-256-gcm', Buffer.from(id, 'hex'), Buffer.from(iv, 'base64url'));
+        decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+        plaintext = Buffer.concat([decipher.update(Buffer.from(ciphertext, 'base64url')), decipher.final()]);
+        break;
+      } catch {
+        // Try the next active session. A mismatched key fails authentication.
+      }
+    }
+    if (!plaintext) throw new Error('No matching active admin session.');
+    const { email, password } = JSON.parse(plaintext.toString('utf8'));
+    if (typeof email !== 'string' || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
+        typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
+      throw new Error('Invalid email or password.');
+    }
+    const duplicate = await client.query('SELECT 1 FROM public."User" WHERE lower(email) = lower($1) AND id <> $2', [email, admin.id]);
+    if (duplicate.rowCount) throw new Error('The requested email is already assigned to another account.');
+    await client.query(`
+      UPDATE public."User"
+      SET email = $1, password = $2, "resetToken" = NULL, "resetTokenExpiry" = NULL
+      WHERE id = $3
+    `, [email, await bcrypt.hash(password, 12), admin.id]);
+    await client.query('DELETE FROM public."Session" WHERE "userId" = $1', [admin.id]);
+    await client.query('DELETE FROM public."EmailVerification" WHERE "userId" = $1', [admin.id]);
+    await client.query('COMMIT');
+    console.log('Provisioned admin updated and old sessions revoked.');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('The production database secret is missing.');
   const url = new URL(process.env.DATABASE_URL);
@@ -138,8 +189,8 @@ async function main() {
       url.pathname !== '/neondb' || url.searchParams.get('schema') && url.searchParams.get('schema') !== 'public') {
     throw new Error('The secret must point to the direct CaseRoute production endpoint and neondb.');
   }
-  const action = { check, accounts: createAccounts, handoff }[process.argv[2]];
-  if (!action) throw new Error('Choose check, accounts, or handoff.');
+  const action = { check, accounts: createAccounts, handoff, admin: updateAdmin }[process.argv[2]];
+  if (!action) throw new Error('Choose check, accounts, handoff, or admin.');
   const client = new Client({ connectionString: url.toString(), connectionTimeoutMillis: 15000 });
   try {
     await client.connect();

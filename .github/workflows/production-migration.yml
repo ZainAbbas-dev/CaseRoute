@@ -10,6 +10,10 @@ on:
         description: Rotate the provisioned accounts using bcrypt hashes only
         required: false
         type: string
+      admin_update:
+        description: Encrypted update backed by an active session for the provisioned admin
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -30,15 +34,22 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --include=dev
+      - name: Update the provisioned admin
+        if: inputs.admin_update != ''
+        env:
+          DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
+          EXPECTED_DATABASE_HOST: ep-summer-block-ao96vk9c.c-2.ap-southeast-1.aws.neon.tech
+          ADMIN_UPDATE: ${{ inputs.admin_update }}
+        run: node scripts/production-migration.cjs admin
       - name: Rotate passwords for a completed provisioning run
-        if: inputs.account_handoff != ''
+        if: inputs.admin_update == '' && inputs.account_handoff != ''
         env:
           DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
           EXPECTED_DATABASE_HOST: ep-summer-block-ao96vk9c.c-2.ap-southeast-1.aws.neon.tech
           ACCOUNT_HANDOFF: ${{ inputs.account_handoff }}
         run: node scripts/production-migration.cjs handoff
       - name: Verify the target and encrypt a database backup
-        if: inputs.account_handoff == ''
+        if: inputs.admin_update == '' && inputs.account_handoff == ''
         id: check
         env:
           DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
@@ -55,14 +66,14 @@ jobs:
             openssl cms -encrypt -binary -aes-256-gcm -outform DER \
               -out "$RUNNER_TEMP/caseroute-backup.cms" "$RUNNER_TEMP/recipient.pem"
       - uses: actions/upload-artifact@v4
-        if: inputs.account_handoff == ''
+        if: inputs.admin_update == '' && inputs.account_handoff == ''
         with:
           name: encrypted-database-backup
           path: ${{ runner.temp }}/caseroute-backup.cms
           retention-days: 7
           if-no-files-found: error
       - name: Apply Prisma migrations
-        if: inputs.account_handoff == ''
+        if: inputs.admin_update == '' && inputs.account_handoff == ''
         env:
           DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
           NEEDS_BASELINE: ${{ steps.check.outputs.needs_baseline }}
@@ -73,7 +84,7 @@ jobs:
           npx --no-install prisma migrate deploy
           npx --no-install prisma migrate status
       - name: Create the three role accounts
-        if: inputs.account_handoff == ''
+        if: inputs.admin_update == '' && inputs.account_handoff == ''
         env:
           DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
           EXPECTED_DATABASE_HOST: ep-summer-block-ao96vk9c.c-2.ap-southeast-1.aws.neon.tech
@@ -83,7 +94,7 @@ jobs:
             openssl cms -encrypt -binary -aes-256-gcm -outform DER \
               -out "$RUNNER_TEMP/caseroute-accounts.cms" "$RUNNER_TEMP/recipient.pem"
       - uses: actions/upload-artifact@v4
-        if: inputs.account_handoff == ''
+        if: inputs.admin_update == '' && inputs.account_handoff == ''
         with:
           name: encrypted-role-accounts
           path: ${{ runner.temp }}/caseroute-accounts.cms
