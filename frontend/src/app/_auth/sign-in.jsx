@@ -26,6 +26,10 @@ export default function SignIn() {
         password: form.get("password"),
       });
       login(data.user, data.token);
+      if (!data.user.emailVerifiedAt) {
+        router.replace("/verify-email");
+        return;
+      }
       const destinations = { ADMIN: "/dashboard/admin", LAWYER: "/dashboard/lawyer" };
       router.push(destinations[data.user.role] || "/dashboard/user");
     } catch (error) {

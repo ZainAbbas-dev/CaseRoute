@@ -1,20 +1,26 @@
 const express = require('express');
 const prisma = require('../db');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
+const { createSession, digest } = require('../services/session');
+const { requireSession } = require('../middleware/auth');
 const crypto = require('crypto');
 const { Resend } = require('resend'); 
 
 const router = express.Router();
 
-// Auth can serve existing accounts while the separate lawyer-review migration rolls out.
+// Keep account responses separate from password and recovery data.
 const accountFields = {
-  id: true, name: true, email: true, role: true, isVerified: true, strikes: true,
+  id: true, name: true, email: true, role: true, isVerified: true, strikes: true, emailVerifiedAt: true,
 };
 
 // REGISTER ROUTE
 router.post('/register', async (req, res) => {
-  const { name, email, password, role } = req.body;
+  const { name, email, password, role } = req.body ?? {};
+  if (typeof name !== 'string' || !name.trim() || name.length > 120 ||
+      typeof email !== 'string' || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
+      typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
+    return res.status(400).json({ error: 'Enter a name, email, and a password of at least eight characters and at most 72 bytes.' });
+  }
 
   try {
     const normalizedRole = role || 'USER';
@@ -24,31 +30,20 @@ router.post('/register', async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 8);
     
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        role: normalizedRole,
-      },
-      select: accountFields,
+    const user = await prisma.$transaction(async (tx) => {
+      const account = await tx.user.create({
+        data: { name: name.trim(), email, password: hashedPassword, role: normalizedRole },
+        select: accountFields,
+      });
+      if (normalizedRole === 'LAWYER') {
+        await tx.lawyerProfile.create({
+          data: { userId: account.id, specialization: 'General', experience: 0 },
+        });
+      }
+      return account;
     });
 
-    if (normalizedRole === 'LAWYER') {
-      await prisma.lawyerProfile.create({
-        data: {
-          userId: user.id,
-          specialization: "General", 
-          experience: 0,
-        }
-      });
-    }
-
-    const token = jwt.sign(
-      { id: user.id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: '1d' }
-    );
+    const token = await createSession(user.id);
 
     res.status(201).json({
       message: "Registration successful!",
@@ -83,11 +78,7 @@ router.post('/login', async (req, res) => {
       return res.status(403).json({ error: "This lawyer account is banned." });
     }
 
-    const token = jwt.sign(
-      { id: user.id, role: user.role }, 
-      process.env.JWT_SECRET, 
-      { expiresIn: '1d' }
-    );
+    const token = await createSession(user.id);
 
     res.json({ token, user });
   } catch (error) {
@@ -178,16 +169,22 @@ router.post('/reset-password', async (req, res) => {
 
   try {
     const hashedPassword = await bcrypt.hash(newPassword, 8);
-    const { count } = await prisma.user.updateMany({
-      where: {
-        resetToken: { in: [crypto.createHash('sha256').update(token).digest('hex'), token] },
-        resetTokenExpiry: { gt: new Date() },
-      },
-      data: {
-        password: hashedPassword,
-        resetToken: null,
-        resetTokenExpiry: null,
-      },
+    const count = await prisma.$transaction(async (tx) => {
+      const account = await tx.user.findFirst({
+        where: { resetToken: { in: [digest(token), token] }, resetTokenExpiry: { gt: new Date() } },
+        select: { id: true },
+      });
+      if (!account) return 0;
+      const { count } = await tx.user.updateMany({
+        where: {
+          id: account.id,
+          resetToken: { in: [digest(token), token] },
+          resetTokenExpiry: { gt: new Date() },
+        },
+        data: { password: hashedPassword, resetToken: null, resetTokenExpiry: null },
+      });
+      if (count) await tx.session.deleteMany({ where: { userId: account.id } });
+      return count;
     });
     if (count !== 1) {
       return res.status(400).json({ error: "Invalid or expired reset token. Please request a new link." });
@@ -198,6 +195,83 @@ router.post('/reset-password', async (req, res) => {
     console.error("Reset password error:", error);
     res.status(500).json({ error: "Server error during password reset" });
   }
+});
+
+router.get('/session', requireSession, async (req, res, next) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.user.id }, select: accountFields });
+    res.json({ user });
+  } catch (error) { next(error); }
+});
+
+router.patch('/account', requireSession, async (req, res, next) => {
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  if (!name || name.length > 120) return res.status(400).json({ error: 'Enter a name of 1–120 characters.' });
+  try {
+    const user = await prisma.user.update({
+      where: { id: req.user.id }, data: { name }, select: accountFields,
+    });
+    res.json({ user });
+  } catch (error) { next(error); }
+});
+
+router.post('/logout', requireSession, async (req, res, next) => {
+  try {
+    await prisma.session.deleteMany({ where: { id: req.user.sessionId } });
+    res.sendStatus(204);
+  } catch (error) { next(error); }
+});
+
+router.post('/verification/send', requireSession, async (req, res, next) => {
+  if (req.user.emailVerifiedAt) return res.sendStatus(204);
+  try {
+    const { RESEND_API_KEY, RESEND_FROM_EMAIL, FRONTEND_URL } = process.env;
+    if (!RESEND_API_KEY || !RESEND_FROM_EMAIL || !FRONTEND_URL) {
+      return res.status(503).json({ error: 'Verification email is unavailable.' });
+    }
+    const link = new URL('/verify-email', FRONTEND_URL);
+    if (!['http:', 'https:'].includes(link.protocol)) return res.status(503).json({ error: 'Verification email is unavailable.' });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user.id }, select: { email: true } });
+    const token = crypto.randomBytes(32).toString('hex');
+    const code = digest(token);
+    const expiresAt = new Date(Date.now() + 3600000);
+    const retryThreshold = new Date(expiresAt.getTime() - 60000);
+    const updated = await prisma.$executeRaw`
+      INSERT INTO "EmailVerification" ("userId", digest, "expiresAt")
+      VALUES (${req.user.id}, ${code}, ${expiresAt})
+      ON CONFLICT ("userId") DO UPDATE SET digest = EXCLUDED.digest, "expiresAt" = EXCLUDED."expiresAt"
+      WHERE "EmailVerification"."expiresAt" <= ${retryThreshold}
+    `;
+    if (!updated) return res.status(429).json({ error: 'Wait one minute before requesting another email.' });
+    link.searchParams.set('token', token);
+    try {
+      const { error } = await new Resend(RESEND_API_KEY).emails.send({
+        from: RESEND_FROM_EMAIL, to: user.email, subject: 'Verify your CaseRoute email', text: link.href,
+      });
+      if (error) throw new Error('Email provider rejected verification request.');
+    } catch {
+      await prisma.emailVerification.deleteMany({ where: { userId: req.user.id, digest: code } });
+      return res.status(502).json({ error: 'Could not send verification email.' });
+    }
+    res.sendStatus(204);
+  } catch (error) { next(error); }
+});
+
+router.post('/verification/confirm', async (req, res, next) => {
+  const token = req.body?.token;
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return res.status(400).json({ error: 'Invalid verification link.' });
+  try {
+    const verified = await prisma.$transaction(async (tx) => {
+      const link = await tx.emailVerification.findUnique({ where: { digest: digest(token) } });
+      if (!link) return false;
+      const result = await tx.emailVerification.deleteMany({ where: { userId: link.userId, digest: link.digest, expiresAt: { gt: new Date() } } });
+      if (!result.count) return false;
+      await tx.user.update({ where: { id: link.userId }, data: { emailVerifiedAt: new Date() }, select: { id: true } });
+      return true;
+    });
+    if (!verified) return res.status(400).json({ error: 'Invalid or expired verification link.' });
+    res.sendStatus(204);
+  } catch (error) { next(error); }
 });
 
 module.exports = router;

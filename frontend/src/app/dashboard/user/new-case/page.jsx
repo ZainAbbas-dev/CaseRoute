@@ -1,6 +1,6 @@
 "use client";
 
-import { apiBase } from "../../../../lib/api";
+import { apiBase, authHeaders } from "../../../../lib/api";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -26,7 +26,7 @@ export default function NewCasePage() {
         title,
         description,
         userId: user.id
-      });
+      }, { headers: authHeaders() });
       // Once successful, send them back to the dashboard
       router.push("/dashboard/user");
     } catch (error) {

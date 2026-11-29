@@ -7,20 +7,20 @@ const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
 // GET: Generate algorithmic matches for a specific case
-router.get('/:caseId', async (req, res) => {
+router.get('/:caseId', require('../middleware/auth').requireUser, async (req, res) => {
   try {
     const { caseId } = req.params;
 
     // 1. Fetch the target case
     const targetCase = await prisma.case.findUnique({
-      where: { id: parseInt(caseId) }
+      where: { id: parseInt(caseId), userId: req.user.id }
     });
 
     if (!targetCase) return res.status(404).json({ error: "Case not found" });
 
     // 2. Fetch all lawyers who have set up a profile
     const lawyers = await prisma.user.findMany({
-      where: { role: 'LAWYER' },
+      where: { role: 'LAWYER', isVerified: true, strikes: { lt: 3 } },
       include: { lawyerProfile: true }
     });
 

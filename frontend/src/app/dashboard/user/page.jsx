@@ -1,17 +1,19 @@
 "use client";
 
-import { apiBase } from "../../../lib/api";
+import { apiBase, authHeaders } from "../../../lib/api";
 
 import useAuthStore from "../../../store/useAuthStore";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import WorkspaceHeader from "../_components/workspace-header";
+import styles from "../_components/desk.module.css";
 
 export default function UserDashboard() {
   const { user } = useAuthStore();
   const router = useRouter();
   const [cases, setCases] = useState([]);
+  const [loadError, setLoadError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   
   // 1. New state for handling the rating UI
@@ -27,11 +29,11 @@ export default function UserDashboard() {
     const fetchCases = async () => {
       try {
         const response = await axios.get(
-          `${apiBase}/api/cases/user/${user.id}`,
+          `${apiBase}/api/cases/user/${user.id}`, { headers: authHeaders() },
         );
         setCases(response.data);
       } catch (error) {
-        console.error("Error fetching cases:", error);
+        setLoadError(error.response?.data?.error || "Could not load your cases.");
       } finally {
         setIsLoading(false);
       }
@@ -48,7 +50,7 @@ export default function UserDashboard() {
       const { data } = await axios.post(`${apiBase}/api/cases/${caseId}/resolve`, {
         rating,
         lawyerId
-      });
+      }, { headers: authHeaders() });
       alert("Case resolved! Thank you for your feedback.");
       setRatingCaseId(null);
       setCases((items) => items.map((item) => item.id === caseId ? data.case : item));
@@ -60,14 +62,23 @@ export default function UserDashboard() {
   return (
     <>
       <WorkspaceHeader />
-      <main className="mx-auto max-w-5xl px-4 py-7 md:px-8">
+      <main className={styles.desk}>
         <div className="mb-6">
           <h1 className="text-3xl font-bold tracking-tight text-[#12342f]">My cases</h1>
           <p className="mt-1 text-sm text-slate-600">Welcome back, {user.name}.</p>
         </div>
 
-        {/* Dynamic Case List */}
-        {isLoading ? (
+        {!isLoading && !loadError && (
+          <dl className={styles.metrics} aria-label="My case totals">
+            {[["Awaiting assignment", "PENDING"], ["Assigned", "ASSIGNED"], ["Resolved", "RESOLVED"]].map(([label, status]) => (
+              <div key={status} className={styles.metric}>
+                <dt>{label}</dt><dd>{cases.filter((item) => item.status === status).length}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
+        {loadError ? <p role="alert" className={`${styles.notice} ${styles.error}`}>{loadError}</p> : isLoading ? (
           <p className="text-gray-500">Loading your cases...</p>
         ) : cases.length === 0 ? (
           <div className="bg-white p-10 rounded-xl shadow-sm border border-gray-100 text-center">

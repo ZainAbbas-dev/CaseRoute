@@ -141,61 +141,50 @@ CREATE TABLE "Message" (
 
 ---
 
-## 🚀 Getting Started
+## Getting started
 
-### Prerequisites
+Use Node.js 24 and PostgreSQL. Copy `backend/.env.example` to `backend/.env` and
+`frontend/.env.example` to `frontend/.env.local`. Use your local PostgreSQL URL
+and set `FRONTEND_URL` to the frontend origin. Email verification and password
+recovery require `RESEND_API_KEY` and `RESEND_FROM_EMAIL` using a verified sender
+domain. Configure test email capture separately when running automated checks.
 
-Ensure the following are installed before running the project:
+On a new database, run these commands in `backend`:
 
-- [Node.js](https://nodejs.org/) (v18+)
-- A running [PostgreSQL](https://www.postgresql.org/) database instance
-
-### Installation
-
-**1. Clone the Repository**
-
-```bash
-git clone https://github.com/ZainAbbas-dev/caseroute.git
-cd caseroute
-```
-
-**2. Backend Setup**
-
-```bash
-cd backend
-npm install
-```
-
-Create a `.env` file inside the `/backend` directory:
-
-```env
-DATABASE_URL="postgresql://user:password@localhost:5432/caseroute"
-JWT_SECRET="your_secret_key"
-PORT=5000
-FRONTEND_URL="http://localhost:3000"
-```
-
-To enable password-reset email, set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to a sender on your verified Resend domain. Set `FRONTEND_URL` to the public frontend origin in deployments.
-
-For an existing deployment, apply the current Prisma schema with `npx prisma db push` from `backend` before restarting the API. The chat and verification changes add a nullable message request ID, a unique index for message retries, and a nullable lawyer rejection timestamp. Generate the updated Prisma Client in the backend build. Public signup accepts client and lawyer accounts. Provision administrator accounts through the database or another trusted administrative workflow.
-
-Run Prisma migrations and start the development server:
-
-```bash
+```sh
+npm ci
+npx prisma migrate deploy
 npx prisma generate
-npx prisma db push
 npm run dev
 ```
 
-**3. Frontend Setup**
+In a second terminal, run these commands in `frontend`:
 
-```bash
-cd ../frontend
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-For local API development, set `NEXT_PUBLIC_API_URL=http://localhost:5000` in `frontend/.env.local` before starting Next.js. The frontend uses the deployed API when this variable is absent. The application runs at **http://localhost:3000**.
+The frontend listens on port 3000 and the API listens on port 5000 by default.
+
+### Upgrading an existing database
+
+Back up the database and inspect the existing schema against the baseline
+migration before adopting Prisma migration history. If the core tables already
+exist and match that baseline, mark only `202611290000_baseline` as applied with
+`npx prisma migrate resolve --applied 202611290000_baseline`, then run
+`npx prisma migrate deploy`. The following compatibility migration adds the
+previous lawyer review and chat retry columns when necessary. Do not baseline
+an empty database or blindly mark a mismatched database as applied.
+
+Run the migrations and regenerate Prisma Client before restarting both app
+services. Existing users sign in with their usual credentials, then verify
+their email. Old stateless login tokens require a fresh sign-in. Create admin
+accounts through a trusted database or operations workflow. Public signup
+accepts clients and lawyers only.
+
+See [implementation status](IMPLEMENTATION_STATUS.md) for what has been built
+and the remaining stage dependencies.
 
 ---
 

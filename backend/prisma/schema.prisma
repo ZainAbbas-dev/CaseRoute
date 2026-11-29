@@ -26,6 +26,15 @@ model User {
   strikes   Int      @default(0)
   isVerified Boolean @default(false)
   verificationRejectedAt DateTime?
+  emailVerifiedAt DateTime?
+  verificationRecords VerificationRecord[] @relation("LawyerReviews")
+  reviewDecisions VerificationRecord[] @relation("ReviewDecisions")
+  caseRequests CaseRequest[]
+  caseHistory CaseHistory[]
+  calls CallRecord[]
+  auditLog AuditLog[]
+  sessions Session[]
+  emailVerification EmailVerification?
 
   resetToken       String?
   resetTokenExpiry DateTime?
@@ -57,6 +66,9 @@ model Case {
   lawyer      User?     @relation("LawyerCases", fields: [lawyerId], references: [id])
   messages    Message[] 
   documents   Document[]
+  requests CaseRequest[]
+  history CaseHistory[]
+  conversation Conversation?
   createdAt   DateTime  @default(now())
 }
 
@@ -65,6 +77,8 @@ model Message {
   text      String
   senderId  Int
   requestId String?
+  conversationId Int?
+  conversation Conversation? @relation(fields: [conversationId], references: [id])
   sender    User     @relation(fields: [senderId], references: [id])
   caseId    Int
   case      Case     @relation(fields: [caseId], references: [id])
@@ -84,4 +98,130 @@ model Document {
   
   uploadedBy Int     // User ID of the uploader
   createdAt  DateTime @default(now())
+}
+model Session {
+  id        String   @id
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model EmailVerification {
+  userId    Int      @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  digest    String   @unique
+  expiresAt DateTime
+}
+
+enum ReviewDecision {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CaseRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+enum ConflictResult {
+  PENDING
+  CLEAR
+  CONFLICT
+}
+
+enum CallStatus {
+  RINGING
+  CONNECTED
+  ENDED
+  MISSED
+}
+
+model VerificationRecord {
+  id          Int            @id @default(autoincrement())
+  lawyerId    Int
+  lawyer      User           @relation("LawyerReviews", fields: [lawyerId], references: [id])
+  reviewerId  Int?
+  reviewer    User?          @relation("ReviewDecisions", fields: [reviewerId], references: [id])
+  decision    ReviewDecision @default(PENDING)
+  documentKey String?
+  createdAt   DateTime       @default(now())
+  decidedAt   DateTime?
+
+  @@index([lawyerId, createdAt])
+}
+
+model CaseRequest {
+  id        Int               @id @default(autoincrement())
+  caseId    Int
+  case      Case              @relation(fields: [caseId], references: [id])
+  lawyerId  Int
+  lawyer    User              @relation(fields: [lawyerId], references: [id])
+  status    CaseRequestStatus @default(PENDING)
+  screening ConflictScreening?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@unique([caseId, lawyerId])
+  @@index([lawyerId, status])
+}
+
+model ConflictScreening {
+  requestId Int            @id
+  request   CaseRequest    @relation(fields: [requestId], references: [id])
+  result    ConflictResult @default(PENDING)
+  notes     String?
+  checkedAt DateTime?
+}
+
+model CaseHistory {
+  id        Int      @id @default(autoincrement())
+  caseId    Int
+  case      Case     @relation(fields: [caseId], references: [id])
+  actorId   Int?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  event     String
+  createdAt DateTime @default(now())
+
+  @@index([caseId, createdAt])
+}
+
+model Conversation {
+  id        Int          @id @default(autoincrement())
+  caseId    Int          @unique
+  case      Case         @relation(fields: [caseId], references: [id])
+  messages  Message[]
+  calls     CallRecord[]
+  createdAt DateTime     @default(now())
+}
+
+model CallRecord {
+  id             Int          @id @default(autoincrement())
+  conversationId Int
+  conversation   Conversation @relation(fields: [conversationId], references: [id])
+  callerId       Int
+  caller         User          @relation(fields: [callerId], references: [id])
+  status         CallStatus    @default(RINGING)
+  createdAt      DateTime      @default(now())
+  answeredAt     DateTime?
+  endedAt        DateTime?
+
+  @@index([conversationId, createdAt])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  actorId   Int?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  action    String
+  resource  String
+  resourceId String?
+  createdAt DateTime @default(now())
+
+  @@index([resource, resourceId, createdAt])
 }

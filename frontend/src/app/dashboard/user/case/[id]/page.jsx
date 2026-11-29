@@ -55,8 +55,8 @@ export default function CaseDetailsPage() {
     async function load() {
       try {
         const [{ data }, { data: files }] = await Promise.all([
-          axios.get(`${caseUrl}/single/${id}`, { signal }),
-          axios.get(`${caseUrl}/${id}/documents`, { signal }),
+          axios.get(`${caseUrl}/single/${id}`, { signal, headers: authHeaders() }),
+          axios.get(`${caseUrl}/${id}/documents`, { signal, headers: authHeaders() }),
         ]);
         setDetail(data);
         setDocuments(files);
@@ -86,7 +86,7 @@ export default function CaseDetailsPage() {
   async function openDocument(docId) {
     setActionError("");
     try {
-      const { data } = await axios.get(`${caseUrl}/documents/view/${docId}`);
+      const { data } = await axios.get(`${caseUrl}/documents/view/${docId}`, { headers: authHeaders() });
       const response = await fetch(data.fileData);
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
@@ -115,7 +115,7 @@ export default function CaseDetailsPage() {
       });
       const { data } = await axios.post(`${caseUrl}/${id}/documents`, {
         fileName: file.name, fileType: file.type || "application/octet-stream", fileData, userId: user.id,
-      });
+      }, { headers: authHeaders() });
       setDocuments((files) => [data, ...files]);
     } catch (error) {
       setActionError(error.response?.data?.error || "Could not upload this document.");
@@ -128,7 +128,7 @@ export default function CaseDetailsPage() {
     if (resolved || !window.confirm("Remove this document?")) return;
     setActionError("");
     try {
-      await axios.delete(`${caseUrl}/documents/${docId}`);
+      await axios.delete(`${caseUrl}/documents/${docId}`, { headers: authHeaders() });
       setDocuments((files) => files.filter((file) => file.id !== docId));
     } catch {
       setActionError("Could not remove this document.");

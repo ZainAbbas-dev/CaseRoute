@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import axios from "axios";
+import { apiBase, authHeaders } from "../../../lib/api";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Scale } from "lucide-react";
 import useAuthStore from "../../../store/useAuthStore";
 import styles from "./workspace-header.module.css";
 
-const workspaces = {
+export const workspaces = {
   USER: {
     home: "/dashboard/user",
     links: [
@@ -44,9 +46,15 @@ export default function WorkspaceHeader({ messagesHref }) {
   const name = user.name?.trim() || "Account";
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
-  function signOut() {
-    logout();
-    router.replace("/login");
+  async function signOut() {
+    try {
+      await axios.post(`${apiBase}/api/auth/logout`, null, { headers: authHeaders(), timeout: 5000 });
+    } catch {
+      // Clear local credentials even when the service is unreachable.
+    } finally {
+      logout();
+      router.replace("/login");
+    }
   }
 
   return (
@@ -68,7 +76,7 @@ export default function WorkspaceHeader({ messagesHref }) {
           })}
         </nav>
         <div className={styles.account}>
-          <span className={styles.avatar} title={name} aria-label={name}>{initials}</span>
+          <Link href="/dashboard/account" className={styles.avatar} title={name} aria-label="Account settings">{initials}</Link>
           <button type="button" className={styles.signOut} onClick={signOut}>
             <LogOut size={16} aria-hidden="true" />
             Sign out

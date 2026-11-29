@@ -1,5 +1,6 @@
 const prisma = require('./db');
-const { identity, requireUser } = require('./middleware/auth');
+const { requireUser } = require('./middleware/auth');
+const { readSession } = require('./services/session');
 
 const sender = { select: { name: true, role: true } };
 const room = (caseId, userId) => `case_${caseId}_user_${userId}`;
@@ -13,17 +14,22 @@ function findMemberCase(caseId, userId) {
 }
 
 function registerChat(app, io) {
-  io.use((socket, next) => {
-    if (!identity(socket.handshake.auth?.token)) return next(new Error('Sign in to use chat.'));
-    next();
+  io.use(async (socket, next) => {
+    try {
+      const user = await readSession(socket.handshake.auth?.token);
+      if (!user?.emailVerifiedAt) return next(new Error('Sign in and verify your email to use chat.'));
+      next();
+    } catch {
+      next(new Error('Chat authentication is unavailable.'));
+    }
   });
 
   io.on('connection', (socket) => {
     socket.on('join_case_room', async (value, acknowledge) => {
       if (typeof acknowledge !== 'function') return;
-      const user = identity(socket.handshake.auth.token);
       try {
-        const caseRecord = user && await findMemberCase(Number(value), user.id);
+        const user = await readSession(socket.handshake.auth.token);
+        const caseRecord = user?.emailVerifiedAt && await findMemberCase(Number(value), user.id);
         if (!caseRecord) return acknowledge({ error: 'You do not have access to this chat.' });
         await socket.join(room(caseRecord.id, user.id));
         acknowledge({ ok: true });
@@ -35,7 +41,6 @@ function registerChat(app, io) {
 
     socket.on('send_message', async (payload, acknowledge) => {
       if (typeof acknowledge !== 'function') return;
-      const user = identity(socket.handshake.auth.token);
       const text = typeof payload?.text === 'string' ? payload.text.trim() : '';
       const requestId = payload?.requestId;
       if (!text || text.length > 5000 || typeof requestId !== 'string' ||
@@ -44,7 +49,8 @@ function registerChat(app, io) {
       }
 
       try {
-        const caseRecord = user && await findMemberCase(Number(payload.caseId), user.id);
+        const user = await readSession(socket.handshake.auth.token);
+        const caseRecord = user?.emailVerifiedAt && await findMemberCase(Number(payload.caseId), user.id);
         if (!caseRecord) return acknowledge({ error: 'You do not have access to this chat.' });
 
         const fields = { senderId: user.id, caseId: caseRecord.id, requestId, text };
@@ -59,7 +65,12 @@ function registerChat(app, io) {
         }
 
         const recipients = [caseRecord.userId, caseRecord.lawyerId].filter(Boolean);
-        io.to(recipients.map((memberId) => room(caseRecord.id, memberId))).emit('receive_message', message);
+        const listeners = await io.in(recipients.map((memberId) => room(caseRecord.id, memberId))).fetchSockets();
+        await Promise.all(listeners.map(async (listener) => {
+          const session = await readSession(listener.handshake.auth?.token);
+          if (session?.emailVerifiedAt && recipients.includes(session.id)) listener.emit('receive_message', message);
+          else listener.disconnect();
+        }));
         acknowledge({ message });
       } catch (error) {
         console.error('Chat message save failed:', error);

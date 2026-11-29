@@ -1,19 +1,22 @@
-const jwt = require('jsonwebtoken');
 const prisma = require('../db');
+const { readSession } = require('../services/session');
 
-function identity(token) {
+async function requireSession(req, res, next) {
   try {
-    const claims = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-    return Number.isSafeInteger(claims.id) && claims.id > 0 ? claims : null;
-  } catch {
-    return null;
+    req.user = await readSession(req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1]);
+    if (!req.user) return res.status(401).json({ error: 'Sign in to continue.' });
+    next();
+  } catch (error) {
+    next(error);
   }
 }
 
 function requireUser(req, res, next) {
-  req.user = identity(req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1]);
-  if (!req.user) return res.status(401).json({ error: 'Sign in to continue.' });
-  next();
+  requireSession(req, res, (error) => {
+    if (error) return next(error);
+    if (!req.user.emailVerifiedAt) return res.status(403).json({ error: 'Verify your email first.', code: 'EMAIL_UNVERIFIED' });
+    next();
+  });
 }
 
 async function requireAdmin(req, res, next) {
@@ -40,4 +43,4 @@ async function requireLawyer(req, res, next) {
   }
 }
 
-module.exports = { identity, requireUser, requireAdmin, requireLawyer };
+module.exports = { requireSession, requireUser, requireAdmin, requireLawyer };

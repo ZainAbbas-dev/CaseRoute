@@ -35,6 +35,10 @@ export default function Signup() {
         role: form.get("role"),
       });
       login(data.user, data.token);
+      if (!data.user.emailVerifiedAt) {
+        router.replace("/verify-email");
+        return;
+      }
       router.replace(data.user.role === "LAWYER" ? "/dashboard/lawyer" : "/dashboard/user");
     } catch (error) {
       setError(error.response?.data?.error || "Could not create the account. Please try again.");
