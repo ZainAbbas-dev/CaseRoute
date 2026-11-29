@@ -1,0 +1,75 @@
+name: CaseRoute production migration
+on:
+  workflow_dispatch:
+    inputs:
+      recipient_certificate:
+        description: Base64 recovery certificate used to encrypt both artifacts
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: caseroute-production-migration
+  cancel-in-progress: false
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --include=dev
+      - name: Verify the target and encrypt a database backup
+        id: check
+        env:
+          DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
+          EXPECTED_DATABASE_HOST: ep-summer-block-ao96vk9c.c-2.ap-southeast-1.aws.neon.tech
+          RECIPIENT_CERTIFICATE: ${{ inputs.recipient_certificate }}
+        run: |
+          umask 077
+          printf '%s' "$RECIPIENT_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/recipient.pem"
+          openssl x509 -in "$RUNNER_TEMP/recipient.pem" -checkend 0 -noout
+          node scripts/production-migration.cjs check
+          docker pull postgres:18-alpine
+          docker run --rm --network host -e DATABASE_URL postgres:18-alpine \
+            sh -c 'pg_dump --format=custom --dbname "$DATABASE_URL"' |
+            openssl cms -encrypt -binary -aes-256-gcm -outform DER \
+              -out "$RUNNER_TEMP/caseroute-backup.cms" "$RUNNER_TEMP/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-database-backup
+          path: ${{ runner.temp }}/caseroute-backup.cms
+          retention-days: 7
+          if-no-files-found: error
+      - name: Apply Prisma migrations
+        env:
+          DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
+          NEEDS_BASELINE: ${{ steps.check.outputs.needs_baseline }}
+        run: |
+          if [[ "$NEEDS_BASELINE" == true ]]; then
+            npx --no-install prisma migrate resolve --applied 202611290000_baseline
+          fi
+          npx --no-install prisma migrate deploy
+          npx --no-install prisma migrate status
+      - name: Create the three role accounts
+        env:
+          DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
+          EXPECTED_DATABASE_HOST: ep-summer-block-ao96vk9c.c-2.ap-southeast-1.aws.neon.tech
+        run: |
+          umask 077
+          node scripts/production-migration.cjs accounts |
+            openssl cms -encrypt -binary -aes-256-gcm -outform DER \
+              -out "$RUNNER_TEMP/caseroute-accounts.cms" "$RUNNER_TEMP/recipient.pem"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-role-accounts
+          path: ${{ runner.temp }}/caseroute-accounts.cms
+          retention-days: 1
+          if-no-files-found: error
