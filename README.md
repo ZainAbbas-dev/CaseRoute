@@ -298,9 +298,13 @@ conversation open. The app does not record audio.
 
 ### Pakistani legal information assistant
 
-Choose an OpenAI-compatible model that supports JSON responses. Set
-`OPENAI_API_KEY`, `LEGAL_AI_MODEL`, and optionally `LEGAL_AI_BASE_URL` on the API.
-Set `LEGAL_SOURCES_FILE` to an operator-reviewed JSON file containing records
+Set `OPENAI_API_KEY` on the API. OpenAI requests default to `gpt-4.1-mini`.
+Use `LEGAL_AI_MODEL` to override the model. When setting a custom
+`LEGAL_AI_BASE_URL`, specify an OpenAI-compatible model that supports JSON
+responses. The bundled starter corpus covers Article 10A, checked against
+printed page 10 of the supplied 2025 Ministry of Law and Justice edition of
+the Constitution. Set `LEGAL_SOURCES_FILE` to override it with an
+operator-reviewed JSON file containing records
 with `title`, `url`, `excerpt`, and `reviewedAt` (an ISO review date). Use exact
 excerpts from relevant official Pakistani sources and verify the current text
 of each provision. The API accepts HTTPS citations from its official-domain
