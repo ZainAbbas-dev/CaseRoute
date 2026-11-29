@@ -5,6 +5,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const registerChat = require('./chat');
 const { authMailConfig } = require('./services/auth-mail');
+const assistantRoutes = require('./routes/assistant');
 
 const app = express();
 const server = http.createServer(app);
@@ -49,7 +50,7 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/cases', require('./routes/cases'));
 app.use('/api/documents', require('./routes/documents'));
 app.use('/api/analytics', require('./routes/analytics'));
-app.use('/api/assistant', require('./routes/assistant'));
+app.use('/api/assistant', assistantRoutes);
 app.use('/api/workflow', require('./routes/workflow'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/lawyer', require('./routes/lawyer')); 
@@ -67,4 +68,6 @@ server.listen(PORT, () => {
   const { invalid, provider } = authMailConfig();
   if (invalid.length) console.warn(`Auth email unavailable. Check settings: ${invalid.join(', ')}`);
   else console.info(`Auth email configured (${provider}).`);
+  const missingAssistant = assistantRoutes.missingAssistantSettings();
+  if (missingAssistant.length) console.warn(`Legal assistant unavailable. Check settings: ${missingAssistant.join(', ')}`);
 });

@@ -57,6 +57,11 @@ test('assistant provider, privacy, context, failures, deletion, and quota operat
     assert.equal((await call(thread, outsider, 'DELETE')).status, 404);
     assert.equal((await call(messages, outsider, 'POST', { question: 'tenancy', consent: true })).status, 404);
     assert.equal((await ask('tenancy', false)).status, 400);
+    delete process.env.LEGAL_SOURCES_FILE;
+    const unconfigured = await ask('tenancy');
+    assert.equal(unconfigured.status, 503);
+    assert.match((await unconfigured.json()).error, /not configured/);
+    process.env.LEGAL_SOURCES_FILE = sourceFile;
     assert.equal(requests.length, 0);
     assert.equal((await (await ask('tenancy')).json()).answer.excerpts[0].quote, evidence);
     assert.deepEqual((await (await ask('tenancy invented')).json()).answer.excerpts, []);

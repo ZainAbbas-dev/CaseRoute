@@ -9,6 +9,11 @@ const trusted = new Set(['pakistancode.gov.pk', 'na.gov.pk', 'www.na.gov.pk', 's
 const specialties = ['civil', 'criminal', 'family', 'property', 'corporate', 'employment', 'consumer'];
 const maxSourceBytes = 2 * 1024 * 1024;
 
+function missingAssistantSettings() {
+  return ['OPENAI_API_KEY', 'LEGAL_AI_MODEL', 'LEGAL_SOURCES_FILE']
+    .filter(name => !process.env[name]?.trim());
+}
+
 router.use(requireUser, (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   if (req.user.role !== 'USER') return res.sendStatus(403);
@@ -96,16 +101,20 @@ router.post('/:id/messages', async (req, res, next) => {
     const thread = await prisma.assistantThread.findFirst({ where: { id: threadId(req), userId: req.user.id },
       include: { messages: { take: 4, orderBy: { id: 'desc' }, select: { question: true } } } });
     if (!thread) return res.sendStatus(404);
-    if (!process.env.OPENAI_API_KEY || !process.env.LEGAL_AI_MODEL || !process.env.LEGAL_SOURCES_FILE) {
+    if (missingAssistantSettings().length) {
       return res.status(503).json({ error: 'The AI provider or reviewed legal sources are not configured.' });
     }
     let corpus;
     try {
       corpus = await sources();
     } catch {
+      console.warn('Legal assistant unavailable. Check that LEGAL_SOURCES_FILE is readable JSON.');
       return res.status(503).json({ error: 'Reviewed legal sources are unavailable.' });
     }
-    if (!corpus.length) return res.status(503).json({ error: 'No current reviewed legal sources are configured.' });
+    if (!corpus.length) {
+      console.warn('Legal assistant unavailable. LEGAL_SOURCES_FILE contains no current eligible sources.');
+      return res.status(503).json({ error: 'No current reviewed legal sources are configured.' });
+    }
     const count = await prisma.$executeRaw`
       INSERT INTO "AssistantQuota" ("userId", "windowStart", "requests")
       VALUES (${req.user.id}, CURRENT_TIMESTAMP, 1)
@@ -158,5 +167,6 @@ router.post('/:id/messages', async (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.missingAssistantSettings = missingAssistantSettings;
 module.exports.retrieve = retrieve;
 module.exports.verifiedExcerpts = verifiedExcerpts;
