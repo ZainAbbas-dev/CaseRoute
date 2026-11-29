@@ -12,6 +12,7 @@ const legacyColumns = {
   User: 'id name email password role createdAt strikes isVerified resetToken resetTokenExpiry verificationRejectedAt',
 };
 const compatibilityColumns = new Set(['Message.requestId', 'User.verificationRejectedAt']);
+const roles = { client: 'USER', lawyer: 'LAWYER', admin: 'ADMIN' };
 
 async function check(client) {
   const tables = (await client.query(`
@@ -59,7 +60,7 @@ async function check(client) {
 
 async function createAccounts(client) {
   const suffix = randomBytes(5).toString('hex');
-  const accounts = Object.entries({ client: 'USER', lawyer: 'LAWYER', admin: 'ADMIN' })
+  const accounts = Object.entries(roles)
     .map(([label, role]) => ({
       label, role,
       email: `caseroute-${label}-${suffix}@example.com`,
@@ -88,6 +89,48 @@ async function createAccounts(client) {
   process.stdout.write(JSON.stringify(accounts.map(({ label, email, password }) => ({ label, email, password }))));
 }
 
+async function handoff(client) {
+  const { startedAt, completedAt, accounts } = JSON.parse(process.env.ACCOUNT_HANDOFF);
+  const duration = Date.parse(completedAt) - Date.parse(startedAt);
+  if (!Number.isFinite(duration) || duration < 0 || duration > 60000 ||
+      accounts?.length !== 3 || new Set(accounts.map(account => account.label)).size !== 3) {
+    throw new Error('Invalid account handoff.');
+  }
+  for (const { label, email, hash } of accounts) {
+    if (!Object.hasOwn(roles, label) ||
+        !new RegExp(`^caseroute-${label}-[a-f0-9]{10}@example[.]com$`).test(email) ||
+        !/^\$2[ab]\$12\$[A-Za-z0-9./]{53}$/.test(hash)) {
+      throw new Error('Invalid account handoff.');
+    }
+  }
+  await client.query('BEGIN');
+  try {
+    const { rows } = await client.query(`
+      SELECT id, name, email, role, "createdAt"::text AS created
+      FROM public."User"
+      WHERE "createdAt" BETWEEN ($1::timestamptz AT TIME ZONE 'UTC')
+        AND (($2::timestamptz AT TIME ZONE 'UTC') + interval '1 second')
+        AND email ~ '^caseroute-(client|lawyer|admin)-[a-f0-9]{10}@example[.]com$'
+        AND name IN ('CaseRoute Test client', 'CaseRoute Test lawyer', 'CaseRoute Test admin')
+      FOR UPDATE
+    `, [startedAt, completedAt]);
+    if (rows.length !== 3 || new Set(rows.map(row => row.created)).size !== 1 ||
+        new Set(rows.map(row => row.email.match(/-([a-f0-9]{10})@/)[1])).size !== 1) {
+      throw new Error('Exactly one matching set of provisioned accounts is required.');
+    }
+    for (const { label, email, hash } of accounts) {
+      const user = rows.find(row => row.role === roles[label] && row.name === `CaseRoute Test ${label}`);
+      if (!user) throw new Error('Provisioned role did not match the handoff.');
+      await client.query('UPDATE public."User" SET email = $1, password = $2 WHERE id = $3', [email, hash, user.id]);
+      await client.query('DELETE FROM public."Session" WHERE "userId" = $1', [user.id]);
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  }
+}
+
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error('The production database secret is missing.');
   const url = new URL(process.env.DATABASE_URL);
@@ -95,8 +138,8 @@ async function main() {
       url.pathname !== '/neondb' || url.searchParams.get('schema') && url.searchParams.get('schema') !== 'public') {
     throw new Error('The secret must point to the direct CaseRoute production endpoint and neondb.');
   }
-  const action = { check, accounts: createAccounts }[process.argv[2]];
-  if (!action) throw new Error('Choose check or accounts.');
+  const action = { check, accounts: createAccounts, handoff }[process.argv[2]];
+  if (!action) throw new Error('Choose check, accounts, or handoff.');
   const client = new Client({ connectionString: url.toString(), connectionTimeoutMillis: 15000 });
   try {
     await client.connect();
