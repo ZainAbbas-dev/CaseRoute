@@ -138,7 +138,8 @@ router.post('/forgot-password', async (req, res) => {
         data: { resetToken: null, resetTokenExpiry: null },
       });
       const status = Number.isInteger(error?.statusCode) ? error.statusCode : 'unavailable';
-      console.warn(`Password reset delivery failed (${mail.provider}). Provider status: ${status}`);
+      const reason = mail.provider === 'brevo' && error?.reason ? `, reason: ${error.reason}` : '';
+      console.warn(`Password reset delivery failed (${mail.provider}). Provider status: ${status}${reason}`);
     }
     res.json(confirmation);
 
@@ -239,7 +240,8 @@ router.post('/verification/send', requireSession, async (req, res, next) => {
       });
     } catch (error) {
       const providerStatus = Number.isInteger(error?.statusCode) ? error.statusCode : 'unavailable';
-      console.warn(`Verification email delivery failed (${mail.provider}). Provider status: ${providerStatus}`);
+      const reason = mail.provider === 'brevo' && error?.reason ? `, reason: ${error.reason}` : '';
+      console.warn(`Verification email delivery failed (${mail.provider}). Provider status: ${providerStatus}${reason}`);
       await prisma.emailVerification.deleteMany({ where: { userId: req.user.id, digest: code } });
       return res.status(502).json({ error: 'Could not send verification email.' });
     }

@@ -52,10 +52,20 @@ async function sendAuthMail({ provider, apiKey, from }, { to, subject, text, htm
     redirect: 'error',
     signal: AbortSignal.timeout(10000),
   });
-  await response.body?.cancel();
   if (!response.ok) {
-    throw Object.assign(new Error('Brevo rejected the email request.'), { statusCode: response.status });
+    const body = await response.json().catch(() => null);
+    const message = typeof body?.message === 'string' ? body.message.toLowerCase() : '';
+    let reason = 'provider_rejected';
+    if (/ip address|ip restriction|authori[sz]ed ip/.test(message)) reason = 'ip_restriction';
+    else if (/activat|verif|suspend|disabled|validat/.test(message) &&
+             /account|transactional|smtp/.test(message)) reason = 'transactional_account_restricted';
+    else if (/sender|sending domain/.test(message)) reason = 'sender_restricted';
+    else if (/api key|api token/.test(message)) reason = 'api_key_restricted';
+    else if (body?.code === 'not_enough_credits') reason = 'insufficient_credits';
+    else if (body?.code === 'permission_denied' || body?.code === 'unauthorized') reason = body.code;
+    throw Object.assign(new Error('Brevo rejected the email request.'), { statusCode: response.status, reason });
   }
+  await response.body?.cancel().catch(() => {});
 }
 
 module.exports = { authMailConfig, sendAuthMail };

@@ -62,6 +62,22 @@ test('reports Brevo rejection without disclosing provider response details', asy
   t.mock.method(globalThis, 'fetch', async () => new Response('{"message":"private provider detail"}', { status: 403 }));
   await assert.rejects(
     sendAuthMail(authMailConfig(brevoEnv), { to: 'client@example.test', subject: 'Verify', text: 'Verify link' }),
-    { message: 'Brevo rejected the email request.', statusCode: 403 },
+    { message: 'Brevo rejected the email request.', statusCode: 403, reason: 'provider_rejected' },
   );
+});
+
+test('classifies Brevo account and allowlist errors without exposing specific addresses', async (t) => {
+  const examples = [
+    ['Transactional email is not activated on your account', 'transactional_account_restricted'],
+    ['We detected an unrecognised IP address 192.0.2.1', 'ip_restriction'],
+    ['Sender client@example.test is not valid', 'sender_restricted'],
+  ];
+  const implementation = t.mock.method(globalThis, 'fetch');
+  for (const [message, reason] of examples) {
+    implementation.mock.mockImplementation(async () => new Response(JSON.stringify({ message }), { status: 403 }));
+    await assert.rejects(
+      sendAuthMail(authMailConfig(brevoEnv), { to: 'client@example.test', subject: 'Verify', text: 'Verify link' }),
+      { message: 'Brevo rejected the email request.', statusCode: 403, reason },
+    );
+  }
 });
