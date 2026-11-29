@@ -132,18 +132,58 @@ async function handoff(client) {
   }
 }
 
+async function prepareReset(client, userId = '') {
+  if (!/^\d+$/.test(process.env.RESET_BACKUP_ID || '')) throw new Error('Reset requires a saved backup.');
+  await client.query(`SET LOCAL lock_timeout = '5s'`);
+  await client.query(`SELECT set_config('caseroute.reset_user_id', $1, true)`, [String(userId)]);
+  await client.query(readFileSync(join(__dirname, 'production-reset-scope.sql'), 'utf8'));
+}
+
+async function applyReset(client) {
+  const { rows: [coverage] } = await client.query(`
+    SELECT
+      EXISTS (SELECT 1 FROM public."Document" WHERE id IN (SELECT id FROM reset_documents) AND "objectKey" IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM public."VerificationRecord" WHERE "lawyerId" IN (SELECT id FROM reset_users)
+        AND "documentKey" IS NOT NULL) AS external_documents
+  `);
+  if (coverage.external_documents) {
+    await client.query('ROLLBACK');
+    appendFileSync(process.env.GITHUB_OUTPUT, 'external_documents=true\n');
+    return false;
+  }
+  await client.query(readFileSync(join(__dirname, 'production-reset-apply.sql'), 'utf8'));
+  return true;
+}
+
+async function retireAdmin(client, admin, email) {
+  const { rows: admins } = await client.query(`
+    SELECT id, email FROM public."User" WHERE role = 'ADMIN' FOR UPDATE
+  `);
+  const target = admins.find(row => row.id !== admin.id && row.email.toLowerCase() === email);
+  if (admins.length !== 2 || !target) throw new Error('Expected exactly the authenticated admin and the admin to retire.');
+  await prepareReset(client, target.id);
+  if (!await applyReset(client)) return;
+  const { rows: remaining } = await client.query(`
+    SELECT id, "emailVerifiedAt" FROM public."User" WHERE role = 'ADMIN'
+  `);
+  if (remaining.length !== 1 || remaining[0].id !== admin.id || !remaining[0].emailVerifiedAt) {
+    throw new Error('The verified admin would not be the sole remaining admin.');
+  }
+  await client.query('COMMIT');
+  console.log('Retired admin and linked records removed. Verified admin preserved.');
+}
+
 async function updateAdmin(client) {
   const { userId, iv, tag, ciphertext } = JSON.parse(process.env.ADMIN_UPDATE);
   if (!Number.isInteger(userId) || userId <= 0) throw new Error('Invalid admin ID.');
   await client.query('BEGIN');
   try {
     const { rows: [admin] } = await client.query(`
-      SELECT id, email FROM public."User"
-      WHERE id = $1 AND role = 'ADMIN' AND name = 'CaseRoute Test admin'
-        AND email ~ '^caseroute-admin-[a-f0-9]{10}@example[.]com$'
+      SELECT id, email, name FROM public."User"
+      WHERE id = $1 AND role = 'ADMIN' AND "emailVerifiedAt" IS NOT NULL
       FOR UPDATE
     `, [userId]);
-    if (!admin) throw new Error('The provisioned admin account was not found.');
+    if (!admin) throw new Error('The authenticated verified admin was not found.');
     const { rows: sessions } = await client.query(`
       SELECT id FROM public."Session" WHERE "userId" = $1 AND "expiresAt" > NOW()
       ORDER BY "expiresAt" DESC LIMIT 8
@@ -161,15 +201,20 @@ async function updateAdmin(client) {
       }
     }
     if (!plaintext) throw new Error('No matching active admin session.');
-    const { email, password, replaceExisting, resetNonAdmins } = JSON.parse(plaintext.toString('utf8'));
+    const { email, password, replaceExisting, resetNonAdmins, retireAdminEmail } = JSON.parse(plaintext.toString('utf8'));
+    if (typeof retireAdminEmail === 'string') {
+      await retireAdmin(client, admin, retireAdminEmail.toLowerCase());
+      return;
+    }
+    if (admin.name !== 'CaseRoute Test admin' || !/^caseroute-admin-[a-f0-9]{10}@example[.]com$/.test(admin.email)) {
+      throw new Error('The provisioned admin account was not found.');
+    }
     if (typeof email !== 'string' || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
         typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
       throw new Error('Invalid email or password.');
     }
     if (resetNonAdmins === true) {
-      if (!/^\d+$/.test(process.env.RESET_BACKUP_ID || '')) throw new Error('Reset requires a saved backup.');
-      await client.query(`SET LOCAL lock_timeout = '5s'`);
-      await client.query(readFileSync(join(__dirname, 'production-reset-scope.sql'), 'utf8'));
+      await prepareReset(client);
     }
     const { rows: duplicates } = await client.query(`
       SELECT id, role FROM public."User" WHERE lower(email) = lower($1) AND id <> $2 FOR UPDATE
@@ -181,18 +226,7 @@ async function updateAdmin(client) {
       if (duplicates.length !== 1 || !['USER', 'LAWYER'].includes(duplicates[0].role)) {
         throw new Error('The requested email is not assigned to an account in the reset scope.');
       }
-      const { rows: [coverage] } = await client.query(`
-        SELECT
-          EXISTS (SELECT 1 FROM public."Document" WHERE id IN (SELECT id FROM reset_documents) AND "objectKey" IS NOT NULL)
-          OR EXISTS (SELECT 1 FROM public."VerificationRecord" WHERE "lawyerId" IN (SELECT id FROM reset_users)
-            AND "documentKey" IS NOT NULL) AS external_documents
-      `);
-      if (coverage.external_documents) {
-        await client.query('ROLLBACK');
-        appendFileSync(process.env.GITHUB_OUTPUT, 'external_documents=true\n');
-        return;
-      }
-      await client.query(readFileSync(join(__dirname, 'production-reset-apply.sql'), 'utf8'));
+      if (!await applyReset(client)) return;
       const { rows: [verification] } = await client.query(`
         SELECT EXISTS (SELECT 1 FROM public."User" WHERE role IN ('USER', 'LAWYER')) AS remaining
       `);

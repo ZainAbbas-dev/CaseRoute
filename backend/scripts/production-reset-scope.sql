@@ -7,7 +7,11 @@ LOCK TABLE public."User", public."Case", public."Document", public."Message",
   IN SHARE ROW EXCLUSIVE MODE;
 
 CREATE TEMP TABLE reset_users ON COMMIT DROP AS
-  SELECT id FROM public."User" WHERE role IN ('USER', 'LAWYER');
+  SELECT id FROM public."User"
+  WHERE CASE WHEN NULLIF(current_setting('caseroute.reset_user_id', true), '') IS NULL
+    THEN role IN ('USER', 'LAWYER')
+    ELSE id = current_setting('caseroute.reset_user_id')::integer
+  END;
 
 CREATE TEMP TABLE reset_cases ON COMMIT DROP AS
   SELECT id FROM public."Case" WHERE "userId" IN (SELECT id FROM reset_users);
