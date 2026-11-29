@@ -14,6 +14,9 @@ export const workspaces = {
     links: [
       { label: "My cases", href: "/dashboard/user" },
       { label: "New case", href: "/dashboard/user/new-case" },
+      { label: "Legal assistant", href: "/dashboard/user/assistant" },
+      { label: "Messages", href: "/dashboard/messages" },
+      { label: "Analytics", href: "/dashboard/analytics" },
     ],
   },
   LAWYER: {
@@ -22,6 +25,8 @@ export const workspaces = {
       { label: "My cases", href: "/dashboard/lawyer" },
       { label: "Requests", href: "/dashboard/lawyer#requests" },
       { label: "Profile", href: "/dashboard/lawyer/profile" },
+      { label: "Messages", href: "/dashboard/messages" },
+      { label: "Analytics", href: "/dashboard/analytics" },
     ],
   },
   ADMIN: {
@@ -31,6 +36,7 @@ export const workspaces = {
       { label: "Verification", href: "/dashboard/admin#verification" },
       { label: "Case oversight", href: "/dashboard/admin#case-oversight" },
       { label: "Accounts", href: "/dashboard/admin#accounts" },
+      { label: "Analytics", href: "/dashboard/analytics" },
     ],
   },
 };
@@ -43,7 +49,7 @@ export default function WorkspaceHeader({ messagesHref }) {
 
   if (!workspace) return null;
 
-  const links = messagesHref ? [...workspace.links, { label: "Messages", href: messagesHref }] : workspace.links;
+  const links = messagesHref ? [...workspace.links, { label: "Case chat", href: messagesHref }] : workspace.links;
   const name = user.name?.trim() || "Account";
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 

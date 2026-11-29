@@ -34,6 +34,7 @@ model User {
   calls CallRecord[]
   auditLog AuditLog[]
   sessions Session[]
+  assistantThreads AssistantThread[]
   emailVerification EmailVerification?
 
   resetToken       String?
@@ -90,6 +91,10 @@ model Message {
   text      String
   senderId  Int
   requestId String?
+  attachmentId Int?
+  recipientId Int?
+  attachment Document? @relation(fields: [attachmentId], references: [id])
+  readAt DateTime?
   conversationId Int?
   conversation Conversation? @relation(fields: [conversationId], references: [id])
   sender    User     @relation(fields: [senderId], references: [id])
@@ -98,13 +103,22 @@ model Message {
   createdAt DateTime @default(now())
 
   @@unique([senderId, requestId])
+  @@index([caseId, id])
 }
 
 model Document {
   id        Int      @id @default(autoincrement())
   fileName  String
   fileType  String
-  fileData  String   @db.Text // We will store Base64 for simplicity, or a file path
+  fileData  String?  @db.Text
+  objectKey String? @unique
+  sizeBytes Int?
+  category String @default("OTHER")
+  description String @default("")
+  storageState String @default("LEGACY")
+  deletedAt DateTime?
+  attachedMessages Message[]
+  @@index([caseId, storageState, createdAt])
   
   caseId    Int
   case      Case     @relation(fields: [caseId], references: [id])
@@ -153,6 +167,9 @@ enum CallStatus {
   CONNECTED
   ENDED
   MISSED
+  DECLINED
+  CANCELLED
+  FAILED
 }
 
 model VerificationRecord {
@@ -226,6 +243,9 @@ model CallRecord {
   callerId       Int
   caller         User          @relation(fields: [callerId], references: [id])
   status         CallStatus    @default(RINGING)
+  recipientId    Int?
+  callerSocket   String?
+  recipientSocket String?
   createdAt      DateTime      @default(now())
   answeredAt     DateTime?
   endedAt        DateTime?
@@ -265,4 +285,24 @@ model CaseUpdate {
   kind String
   createdAt DateTime @default(now())
   @@index([caseId, createdAt])
+}
+
+model AssistantThread {
+  id Int @id @default(autoincrement())
+  userId Int
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  createdAt DateTime @default(now())
+  messages AssistantMessage[]
+  @@index([userId, id])
+}
+
+model AssistantMessage {
+  id Int @id @default(autoincrement())
+  threadId Int
+  thread AssistantThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  question String
+  answer Json
+  createdAt DateTime @default(now())
+  @@index([threadId, id])
 }

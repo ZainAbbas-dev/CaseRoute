@@ -1,18 +1,21 @@
 "use client";
 
-import { apiBase, authHeaders } from "../../../../lib/api";
-
-import { useEffect, useState, useRef } from "react";
-import { useParams, useRouter } from "next/navigation";
-import useAuthStore from "../../../../store/useAuthStore";
+import { useEffect, useRef, useState } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
 import io from "socket.io-client";
 import axios from "axios";
-import moment from "moment";
-import { Send, ArrowLeft, Loader2, MessageSquare } from "lucide-react";
+import { apiBase, authHeaders } from "../../../../lib/api";
+import useAuthStore from "../../../../store/useAuthStore";
+import WorkspaceHeader from "../../_components/workspace-header";
+import { downloadDocument } from "../../_components/document-panel";
+import AudioCall from "./audio-call";
+import styles from "../../_components/desk.module.css";
 
-function mergeMessages(previous, incoming) {
-  const byId = new Map([...previous, ...incoming].map((message) => [message.id, message]));
-  return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
+function merge(previous, incoming) {
+  const byId = new Map(previous.map((entry) => [entry.id, entry]));
+  for (const entry of incoming) byId.set(entry.id, { ...entry, readAt: entry.readAt || byId.get(entry.id)?.readAt });
+  return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
 export default function ChatPage() {
@@ -21,187 +24,196 @@ export default function ChatPage() {
 }
 
 function Conversation({ id }) {
-  const { user } = useAuthStore();
-  const router = useRouter();
+  const user = useAuthStore((state) => state.user);
   const [messages, setMessages] = useState([]);
-  const [newMessage, setNewMessage] = useState("");
-  const [caseTitle, setCaseTitle] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [matches, setMatches] = useState(null);
+  const [query, setQuery] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
+  const [draft, setDraft] = useState("");
+  const [attachments, setAttachments] = useState([]);
+  const [attachmentId, setAttachmentId] = useState("");
+  const [title, setTitle] = useState("Case conversation");
+  const [socket, setSocket] = useState(null);
   const [connected, setConnected] = useState(false);
+  const [locked, setLocked] = useState(true);
   const [sending, setSending] = useState(false);
-  const [connectionError, setConnectionError] = useState("");
-  const [sendError, setSendError] = useState("");
-  const socketRef = useRef(null);
+  const [error, setError] = useState("");
+  const [older, setOlder] = useState(true);
+  const [typing, setTyping] = useState(false);
+  const latestId = useRef(0);
   const requestId = useRef(null);
-  const scrollRef = useRef(null);
+  const timer = useRef(null);
+  const lastTyping = useRef(0);
+  const base = `${apiBase}/api/messages/${id}`;
 
   useEffect(() => {
-    if (!user) {
-      router.replace("/login");
-      return;
-    }
-
+    if (!user) return;
     const controller = new AbortController();
-    const socket = io(apiBase, {
-      auth: { token: localStorage.getItem("token") },
-      autoConnect: false,
-    });
-    socketRef.current = socket;
-    let connection = 0;
-
-    socket.on("connect", async () => {
-      const current = ++connection;
+    const connection = io(apiBase, { auth: { token: localStorage.getItem("token") }, autoConnect: false });
+    let generation = 0;
+    connection.on("connect", async () => {
+      const current = ++generation;
+      const after = latestId.current;
       try {
-        const joined = await socket.timeout(10000).emitWithAck("join_case_room", id);
-        if (controller.signal.aborted || current !== connection) return;
+        const joined = await connection.timeout(8000).emitWithAck("join_case_room", id);
         if (!joined.ok) throw new Error(joined.error);
-        setConnected(true);
-
         const options = { headers: authHeaders(), signal: controller.signal };
-        const [{ data: history }, { data: caseDetails }] = await Promise.all([
-          axios.get(`${apiBase}/api/messages/${id}`, options),
+        const [{ data: details }, { data: docs }, { data: recent }] = await Promise.all([
           axios.get(`${apiBase}/api/cases/single/${id}`, options),
+          axios.get(`${apiBase}/api/documents/case/${id}`, options),
+          axios.get(base, options),
         ]);
-        if (controller.signal.aborted || current !== connection) return;
-        setCaseTitle(caseDetails.title);
-        setMessages((previous) => mergeMessages(previous, history));
-        setConnectionError("");
-      } catch (error) {
-        if (!controller.signal.aborted && current === connection) {
-          setConnectionError(error.response?.data?.error || error.message || "Could not load this conversation.");
+        const entries = [...recent];
+        if (after) {
+          let cursor = after;
+          const last = recent.at(-1)?.id || cursor;
+          while (cursor < last) {
+            const { data: page } = await axios.get(`${base}?after=${cursor}`, options);
+            if (!page.length) break;
+            entries.push(...page);
+            cursor = page.at(-1).id;
+          }
         }
-      } finally {
-        if (!controller.signal.aborted && current === connection) setLoading(false);
+        if (controller.signal.aborted || generation !== current) return;
+        latestId.current = Math.max(latestId.current, entries.at(-1)?.id || 0);
+        setMessages((previous) => merge(previous, entries));
+        setOlder((previous) => after ? previous : recent.length === 50);
+        setTitle(details.title);
+        setAttachments(docs.filter((file) => file.storageState === "AVAILABLE"));
+        setLocked(joined.readOnly);
+        setConnected(true);
+        setSocket(connection);
+        setError("");
+      } catch (error) {
+        if (!controller.signal.aborted && generation === current) setError(error.response?.data?.error || error.message || "Could not connect to this chat.");
       }
     });
-
-    socket.on("disconnect", () => {
-      connection++;
-      setConnected(false);
+    connection.on("disconnect", () => { generation++; setConnected(false); });
+    connection.on("connect_error", () => setError("Could not connect to chat. Check your connection or sign in again."));
+    connection.on("receive_message", (entry) => {
+      latestId.current = Math.max(latestId.current, entry.id);
+      setMessages((previous) => merge(previous, [entry]));
     });
-    socket.on("connect_error", () => {
-      setConnectionError("Could not connect to chat. Check your connection or sign in again.");
-      setLoading(false);
+    connection.on("messages_read", ({ throughId, readerId }) => {
+      setMessages((previous) => previous.map((entry) => entry.recipientId === readerId && entry.id <= throughId
+        ? { ...entry, readAt: entry.readAt || new Date().toISOString() } : entry));
     });
-    socket.on("receive_message", (message) => {
-      setMessages((previous) => mergeMessages(previous, [message]));
+    connection.on("peer_typing", () => {
+      setTyping(true);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setTyping(false), 2800);
     });
-    socket.connect();
-
+    connection.connect();
     return () => {
       controller.abort();
-      socket.removeAllListeners();
-      socket.disconnect();
-      socketRef.current = null;
+      connection.removeAllListeners();
+      connection.disconnect();
+      clearTimeout(timer.current);
     };
-  }, [id, user, router]);
+  }, [id, user, base]);
 
   useEffect(() => {
-    scrollRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    const newest = messages.at(-1)?.id;
+    if (!connected || !socket || !newest || matches) return;
+    function markRead() {
+      if (document.visibilityState === "visible") socket.emit("read_messages", { caseId: id, throughId: newest }, () => {});
+    }
+    markRead();
+    document.addEventListener("visibilitychange", markRead);
+    return () => document.removeEventListener("visibilitychange", markRead);
+  }, [connected, id, messages, socket, matches]);
 
-  async function sendMessage(event) {
+  async function send(event) {
     event.preventDefault();
-    const socket = socketRef.current;
-    const text = newMessage.trim();
-    if (!text || !socket?.connected || !connected || sending) return;
+    if (!socket?.connected || locked || sending || (!draft.trim() && !attachmentId)) return;
     setSending(true);
-    setSendError("");
+    setError("");
     requestId.current ??= crypto.randomUUID();
-
     try {
       const result = await socket.timeout(12000).emitWithAck("send_message", {
-        caseId: id, text, requestId: requestId.current,
+        caseId: id, text: draft, requestId: requestId.current, attachmentId: attachmentId || null,
       });
-      if (socketRef.current !== socket) return;
-      if (!result.message) {
-        setSendError(result.error || "Message could not be saved.");
-        return;
-      }
-      setMessages((previous) => mergeMessages(previous, [result.message]));
+      if (!result.message) throw new Error(result.error);
+      setMessages((previous) => merge(previous, [result.message]));
       requestId.current = null;
-      setNewMessage("");
-    } catch {
-      if (socketRef.current === socket) setSendError("Delivery could not be confirmed. Retry when connected.");
-    } finally {
-      if (socketRef.current === socket) setSending(false);
-    }
+      setDraft("");
+      setAttachmentId("");
+    } catch (error) { setError(error.message || "Delivery could not be confirmed."); }
+    finally { setSending(false); }
+  }
+
+  async function loadPage(search) {
+    try {
+      const parameters = search ? { q: query } : { before: (matches ?? messages)[0]?.id, ...(matches && { q: appliedQuery }) };
+      const { data } = await axios.get(base, { headers: authHeaders(), params: parameters });
+      if (search) { setMatches(data); setAppliedQuery(query); }
+      else if (matches) setMatches((previous) => merge(previous, data));
+      else setMessages((previous) => merge(previous, data));
+      setOlder(data.length === 50);
+    } catch { setError("Could not load messages."); }
   }
 
   if (!user) return null;
-
+  const items = matches ?? messages;
+  const writable = connected && !locked;
+  const home = user.role === "LAWYER" ? "/dashboard/lawyer" : "/dashboard/user";
   return (
-    <div className="flex flex-col h-screen bg-slate-50">
-      {/* Header */}
-      <header className="bg-white p-4 border-b border-slate-200 flex items-center gap-4 shadow-sm">
-        <button onClick={() => router.back()} className="p-2 hover:bg-slate-100 rounded-full transition text-slate-600">
-          <ArrowLeft size={20} />
-        </button>
-        <div className="flex-1">
-          <h1 className="font-bold text-slate-800 line-clamp-1">{caseTitle || "Case Chat"}</h1>
-          <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${connected ? "bg-green-500" : "bg-slate-400"}`} />
-            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider" role="status">{connected ? "Connected" : "Disconnected"}</p>
-          </div>
+    <>
+      <WorkspaceHeader />
+      <main className={styles.desk}>
+        <div className={styles.hero}>
+          <div><h1>{title}</h1><p>{connected ? locked ? "Read-only conversation" : "Connected" : "Connecting…"}</p></div>
+          <Link className={styles.heroLink} href={`${home}/case/${id}`}>Back to case</Link>
         </div>
-      </header>
-
-      {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center h-full text-slate-400">
-            <Loader2 className="animate-spin mb-2" />
-            <p className="text-sm">Loading messages…</p>
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full opacity-40 grayscale">
-             <MessageSquare size={48} />
-             <p className="mt-2 font-medium">No messages yet. Start the conversation.</p>
-          </div>
-        ) : (
-          messages.map((msg) => (
-            <div key={msg.id} className={`flex ${msg.senderId === user.id ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[80%] p-4 rounded-2xl shadow-sm ${
-                msg.senderId === user.id 
-                  ? "bg-teal-900 text-white rounded-tr-none"
-                  : "bg-white text-slate-800 rounded-tl-none border border-slate-200"
-              }`}>
-                <p className={`text-[10px] font-black mb-1 uppercase tracking-widest opacity-60`}>
-                  {msg.senderId === user.id ? "You" : msg.sender?.name}
-                </p>
-                <p className="text-sm leading-relaxed">{msg.text}</p>
-                <p className="text-[9px] mt-2 text-right opacity-50 font-bold">
-                  {moment(msg.createdAt).format("h:mm A")}
-                </p>
-              </div>
-            </div>
-          ))
-        )}
-        <div ref={scrollRef} />
-      </div>
-
-      {connectionError && <p role="alert" className="px-4 py-2 text-sm text-red-700">{connectionError}</p>}
-      {sendError && <p role="alert" className="px-4 py-2 text-sm text-red-700">{sendError}</p>}
-      {/* Input Area */}
-      <form onSubmit={sendMessage} className="p-4 bg-white border-t border-slate-200 flex gap-3 items-center">
-        <input
-          type="text"
-          placeholder="Write your message..."
-          // text-slate-900 added below to ensure dark text visibility
-          className="flex-1 px-5 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-slate-900 transition text-slate-900 text-sm"
-          value={newMessage}
-          maxLength={5000}
-          readOnly={sending}
-          onChange={(event) => {
-            requestId.current = null;
-            setNewMessage(event.target.value);
-            setSendError("");
-          }}
-        />
-        <button type="submit" aria-label="Send message" disabled={!connected || sending || !newMessage.trim()} className="p-4 bg-teal-900 text-white rounded-2xl hover:bg-teal-800 transition shadow-lg active:scale-95">
-          <Send size={18} />
-        </button>
-      </form>
-    </div>
+        <div className={styles.sections}>
+          {error && <p className={`${styles.notice} ${styles.error}`} role="alert">{error}</p>}
+          <AudioCall caseId={id} userId={user.id} socket={socket} writable={writable} />
+          <section className={styles.section}>
+            <div className={styles.headerRow}><h2>Messages</h2></div>
+            <form className={styles.actions} onSubmit={(event) => { event.preventDefault(); loadPage(true); }}>
+              <label className={styles.field}>Search conversation <input value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} /></label>
+              <button className={styles.secondary}>Search</button>
+              {matches && <button className={styles.secondary} type="button" onClick={() => { setMatches(null); setQuery(""); setOlder(messages.length >= 50); }}>Clear search</button>}
+            </form>
+            {older && items.length > 0 && <button className={`${styles.secondary} mt-3`} type="button" onClick={() => loadPage(false)}>Load older messages</button>}
+            {items.length ? (
+              <ol className="mt-3 max-h-[55vh] overflow-y-auto" aria-label="Message history">{items.map((entry) => (
+                <li className={styles.row} key={entry.id}>
+                  <div><strong>{entry.senderId === user.id ? "You" : entry.sender.name}</strong><p className="whitespace-pre-wrap">{entry.text}</p>
+                    {entry.attachment && !entry.attachment.deletedAt && entry.attachment.storageState === "AVAILABLE" && (
+                      <button className={styles.secondary} type="button" onClick={() => downloadDocument(entry.attachment.id).catch(() => setError("This attachment is unavailable."))}>
+                        Download {entry.attachment.fileName}
+                      </button>
+                    )}
+                  </div>
+                  <span><time>{new Date(entry.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>{entry.senderId === user.id && (entry.readAt ? " · Read" : " · Sent")}</span>
+                </li>
+              ))}</ol>
+            ) : <p className="mt-3">{matches ? "No matches." : "No messages yet."}</p>}
+            {typing && <p role="status">The other participant is typing…</p>}
+            {writable && <form className={`${styles.form} mt-4`} onSubmit={send}>
+              <label className={styles.field}>Message
+                <input value={draft} placeholder="Write your message…" maxLength={5000} readOnly={sending}
+                  onChange={(event) => {
+                    setDraft(event.target.value);
+                    requestId.current = null;
+                    if (Date.now() - lastTyping.current > 1500) {
+                      lastTyping.current = Date.now();
+                      socket.emit("typing", { caseId: id }, () => {});
+                    }
+                  }} />
+              </label>
+              {attachments.length > 0 && <label className={styles.field}>Attach a scanned case document
+                <select value={attachmentId} disabled={sending} onChange={(event) => { requestId.current = null; setAttachmentId(event.target.value); }}>
+                  <option value="">No attachment</option>
+                  {attachments.map((file) => <option key={file.id} value={file.id}>{file.fileName}</option>)}
+                </select>
+              </label>}
+              <button className={styles.button} disabled={sending || (!draft.trim() && !attachmentId)}>Send message</button>
+            </form>}
+          </section>
+        </div>
+      </main>
+    </>
   );
 }

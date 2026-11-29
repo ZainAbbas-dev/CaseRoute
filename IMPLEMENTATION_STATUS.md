@@ -33,7 +33,7 @@ Stage 1 shipped with placeholder categorization and a direct-assignment flow. St
 - The lifecycle service records actor, timestamp, and transition. The case workspace supports milestones, deadlines, hearing dates, public updates, private lawyer notes, resolution summaries, and closure. Administrators receive recent case metadata for exception handling, while participants retain access to case content.
 - The migration maps previously unassigned pending cases into Awaiting Lawyer Assignment and keeps existing records, assignments, and messages. Existing lawyers default to unavailable until they set their availability and complete the required profile fields.
 
-## Stage 3 dependencies
+## Stage 2 handoff
 
 Private S3-compatible storage, WebRTC audio calling, and broader operational hardening remain later work. The current document payloads remain in PostgreSQL with participant access checks. The existing deployment must apply the Stage 2 migration and regenerate Prisma Client before restarting the API and frontend.
 
@@ -43,3 +43,22 @@ Private S3-compatible storage, WebRTC audio calling, and broader operational har
 - Ran the Next.js production build, ESLint, backend syntax checks, and both deterministic classification tests.
 - Ran the browser workflow with real PostgreSQL and local email capture. Verified registration and email verification, credential submission and administrator approval, category assessment, empty and populated recommendations, request decline and withdrawal, concurrent request exclusion, conflict screening, assignment, visible progress, private notes, hearing dates, resolution, closure, and administrative reopening.
 - Verified access restrictions for unauthorized actions and administrator case content, and exclusion of suspended and unavailable lawyers. Production deployment and live email delivery remain unverified.
+
+# CaseRoute Stage 3
+
+- Added private S3-compatible documents with multipart upload, signature checks, ClamAV quarantine, category and description metadata, progress, preview, download, and deletion. Case members own file access. Signed links expire after 60 seconds, and link issuance and administrator denials are audited. Maintenance commands scan quarantined files, verify and migrate legacy payloads, and clean up deleted or orphaned objects.
+- Added case inboxes, unread counts, typing, read receipts, searchable paginated message history, and scanned document attachments. New messages are scoped to the actual sender and recipient. Reassignment revokes the previous lawyer's access. Historical records without a known recipient are visible to the client and their original sender.
+- Added authorized one-to-one WebRTC audio, call history, mute controls, and disconnect cleanup. Incoming call controls are available inside the case chat. Production relaying requires browser-reachable STUN/TURN settings.
+- Added date-filtered database analytics with case-member isolation, aggregate-only administrator views, and current workload and verification metrics.
+- Added a consent-gated Pakistani legal information assistant with private conversation history, per-process throttling, and configurable OpenAI-compatible integration. It displays exact excerpts from reviewed official-domain sources, filters unsupported quotations, and acknowledges insufficient evidence. No case records, chat messages, or document bytes enter the provider request from the app.
+
+## Stage 3 verification
+
+- Applied migration SQL on a fresh PostgreSQL database and on a copy of populated Stage 2 data. A legacy fixture was scanned and its stored bytes verified before removal of the original Base64 payload. A missing scanner produced quarantine. The cleanup command removed a tombstoned object while preserving its document history row.
+- Ran the Next.js production build, ESLint, backend syntax checks, and four backend unit tests.
+- Chromium browser tests used real PostgreSQL, private SeaweedFS, ClamAV, and coturn. Verified signed file access, invalid-upload rejection, denied access and audit history, message delivery and read receipts, attachments, search, pagination, unread counts, reconnect, call decline and cancel, two-way WebRTC audio RTP with synthetic microphones in separate sessions, mute, normal release, missed-call timeout, disconnection cleanup, and call history. The Stage 2 workflow also passed through closure and reassignment.
+- Verified analytics scope for all three roles. Verified assistant consent, valid and fabricated citation handling, provider failure, and private history with an OpenAI-compatible local protocol fixture.
+
+## Deployment status and remaining limitations
+
+The repository includes environment configuration and setup documentation. Live AI verification requires a real provider credential and an operator-reviewed Pakistani legal corpus. The workspace proxy denied access to the official references during testing. Production bucket encryption, live email, and cross-network TURN deployment remain unverified. Existing unsupported legacy files remain access-controlled downloads pending review. Stage 4 has not started.

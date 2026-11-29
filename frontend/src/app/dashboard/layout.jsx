@@ -23,7 +23,9 @@ export default function DashboardLayout({ children }) {
       .then(({ data: { user } }) => {
         if (!user.emailVerifiedAt) return router.replace("/verify-email");
         const home = { ADMIN: "/dashboard/admin", LAWYER: "/dashboard/lawyer", USER: "/dashboard/user" }[user.role];
-        if (path !== "/dashboard/account" && !path.startsWith("/dashboard/chat/") && path !== home && !path.startsWith(home + "/")) return router.replace(home);
+        const shared = path === "/dashboard/account" || path === "/dashboard/analytics" ||
+          (user.role !== "ADMIN" && (path === "/dashboard/messages" || path.startsWith("/dashboard/chat/")));
+        if (!shared && path !== home && !path.startsWith(home + "/")) return router.replace(home);
         useAuthStore.getState().login(user, localStorage.getItem("token"));
         setError("");
         setAuthorizedPath(path);

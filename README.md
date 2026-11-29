@@ -250,3 +250,60 @@ Run `npm test` in `backend` for the deterministic classification tests. Deployme
 *If you found this project useful, consider giving it a ⭐ on GitHub!*
 
 </div>
+
+## Stage 3 service configuration
+
+### Documents and quarantine
+
+Provision a private S3-compatible bucket. Disable public access and keep the
+application identity limited to the dedicated `documents/` prefix. New uploads
+are limited to five files per request and 10 MB per file. Store the database and
+object storage backups securely. In production, enable bucket encryption and
+use `S3_SSE=AES256` or the encryption option supported by your provider.
+
+For local development, run PostgreSQL, an authenticated S3-compatible service
+such as SeaweedFS or MinIO, and ClamAV. Keep their ports on the loopback
+interface. Create a private bucket, set the `S3_*` values, and set `CLAMAV_HOST`
+and `CLAMAV_PORT` to the reachable `clamd` socket. Local S3 deployments without
+a key manager may clear `S3_SSE`; that local setup does not test production
+encryption. Use an S3 endpoint address the browser can reach for signed links.
+
+Run from `backend` with the normal backend environment loaded:
+
+```sh
+node scripts/documents-maintenance.js migrate
+node scripts/documents-maintenance.js cleanup
+```
+
+Migration checks type and signature, scans the file, verifies stored bytes,
+and only then clears the old payload. Unsupported or unscanned legacy files
+stay readable as downloads for case participants and require review. Schedule
+cleanup regularly. It retries quarantined scans and removes rejected, deleted,
+failed, and unreferenced objects after the applicable retention period. Keep
+ClamAV signatures updated. Access logs record the issue of a 60-second signed
+link; once issued, possession of the link is enough until it expires.
+
+### Audio calling
+
+Use HTTPS in production and configure `WEBRTC_ICE_URLS` with STUN and TURN URLs.
+Configure scoped TURN credentials with `WEBRTC_TURN_USERNAME` and
+`WEBRTC_TURN_CREDENTIAL`. Browsers must receive TURN credentials to connect;
+use limited-scope credentials with an appropriate expiry and restrict relay
+capacity. Incoming call controls appear while the participant has the case
+conversation open. The app does not record audio.
+
+### Pakistani legal information assistant
+
+Choose an OpenAI-compatible model that supports JSON responses. Set
+`OPENAI_API_KEY`, `LEGAL_AI_MODEL`, and optionally `LEGAL_AI_BASE_URL` on the API.
+Set `LEGAL_SOURCES_FILE` to an operator-reviewed JSON file containing records
+with `title`, `url`, `excerpt`, and `reviewedAt` (an ISO review date). Use exact
+excerpts from relevant official Pakistani sources and verify the current text
+of each provision. The API accepts HTTPS citations from its official-domain
+allowlist, and sources must have been reviewed within the past year. Maintain
+the corpus as laws change.
+
+The assistant validates that displayed legal quotations occur in the reviewed
+corpus. Answers are extractive. The provider receives the user-authored
+assistant question and recent questions from that thread after consent. Case
+documents, case records, and case messages are kept out of that request.

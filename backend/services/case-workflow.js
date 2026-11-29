@@ -103,6 +103,12 @@ async function transition(tx, record, user, action, options = {}) {
   if (action === 'resolve') {
     await tx.caseUpdate.create({ data: { caseId: record.id, authorId: user.id, kind: 'RESOLUTION', body: reason } });
   }
+  if (['resolve', 'close', 'cancel', 'reassign'].includes(action)) {
+    await tx.callRecord.updateMany({
+      where: { conversation: { caseId: record.id }, status: { in: ['RINGING', 'CONNECTED'] } },
+      data: { status: 'ENDED', endedAt: new Date() },
+    });
+  }
   const updated = await tx.case.update({ where: { id: record.id }, data });
   await tx.caseHistory.create({ data: {
     caseId: record.id, actorId: user.id, event: action, fromStatus: record.status, toStatus: rule.to, reason: action === 'resolve' ? 'Resolution summary recorded' :
