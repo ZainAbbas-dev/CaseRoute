@@ -4,6 +4,7 @@ const cors = require('cors');
 const http = require('http');
 const { Server } = require('socket.io');
 const registerChat = require('./chat');
+const { authMailConfig } = require('./services/auth-mail');
 
 const app = express();
 const server = http.createServer(app);
@@ -63,4 +64,6 @@ app.use((error, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  const { invalid } = authMailConfig();
+  if (invalid.length) console.warn(`Auth email unavailable. Check settings: ${invalid.join(', ')}`);
 });

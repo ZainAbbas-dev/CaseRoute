@@ -3,6 +3,7 @@ const prisma = require('../db');
 const bcrypt = require('bcryptjs');
 const { createSession, digest } = require('../services/session');
 const { requireSession } = require('../middleware/auth');
+const { authMailConfig } = require('../services/auth-mail');
 const crypto = require('crypto');
 const { Resend } = require('resend'); 
 
@@ -94,16 +95,11 @@ router.post('/forgot-password', async (req, res) => {
     return res.status(400).json({ error: "Enter your account email address." });
   }
 
-  const { RESEND_API_KEY, RESEND_FROM_EMAIL, FRONTEND_URL } = process.env;
-  let resetLink;
-  try {
-    resetLink = new URL('/reset-password', FRONTEND_URL);
-  } catch {
+  const { apiKey, from, origin, invalid } = authMailConfig();
+  if (invalid.length) {
     return res.status(503).json({ error: "Password reset is currently unavailable." });
   }
-  if (!RESEND_API_KEY || !RESEND_FROM_EMAIL || !['http:', 'https:'].includes(resetLink.protocol)) {
-    return res.status(503).json({ error: "Password reset is currently unavailable." });
-  }
+  const resetLink = new URL('/reset-password', origin);
 
   const confirmation = { message: "If an account exists, a password reset email will be sent." };
   try {
@@ -124,11 +120,11 @@ router.post('/forgot-password', async (req, res) => {
       select: { id: true },
     });
 
-    const resend = new Resend(RESEND_API_KEY);
+    const resend = new Resend(apiKey);
     let error;
     try {
       ({ error } = await resend.emails.send({
-      from: RESEND_FROM_EMAIL,
+      from,
       to: user.email,
       subject: "Password Reset Request - CaseRoute",
       html: `
@@ -225,12 +221,11 @@ router.post('/logout', requireSession, async (req, res, next) => {
 router.post('/verification/send', requireSession, async (req, res, next) => {
   if (req.user.emailVerifiedAt) return res.sendStatus(204);
   try {
-    const { RESEND_API_KEY, RESEND_FROM_EMAIL, FRONTEND_URL } = process.env;
-    if (!RESEND_API_KEY || !RESEND_FROM_EMAIL || !FRONTEND_URL) {
+    const { apiKey, from, origin, invalid } = authMailConfig();
+    if (invalid.length) {
       return res.status(503).json({ error: 'Verification email is unavailable.' });
     }
-    const link = new URL('/verify-email', FRONTEND_URL);
-    if (!['http:', 'https:'].includes(link.protocol)) return res.status(503).json({ error: 'Verification email is unavailable.' });
+    const link = new URL('/verify-email', origin);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user.id }, select: { email: true } });
     const token = crypto.randomBytes(32).toString('hex');
     const code = digest(token);
@@ -245,11 +240,13 @@ router.post('/verification/send', requireSession, async (req, res, next) => {
     if (!updated) return res.status(429).json({ error: 'Wait one minute before requesting another email.' });
     link.searchParams.set('token', token);
     try {
-      const { error } = await new Resend(RESEND_API_KEY).emails.send({
-        from: RESEND_FROM_EMAIL, to: user.email, subject: 'Verify your CaseRoute email', text: link.href,
+      const { error } = await new Resend(apiKey).emails.send({
+        from, to: user.email, subject: 'Verify your CaseRoute email', text: link.href,
       });
-      if (error) throw new Error('Email provider rejected verification request.');
-    } catch {
+      if (error) throw error;
+    } catch (error) {
+      const providerStatus = Number.isInteger(error?.statusCode) ? error.statusCode : 'unavailable';
+      console.warn(`Verification email delivery failed. Provider status: ${providerStatus}`);
       await prisma.emailVerification.deleteMany({ where: { userId: req.user.id, digest: code } });
       return res.status(502).json({ error: 'Could not send verification email.' });
     }
