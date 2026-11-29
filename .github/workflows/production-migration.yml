@@ -34,17 +34,6 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --include=dev
-      - name: Update the provisioned admin
-        id: update_admin
-        if: inputs.admin_update != ''
-        env:
-          DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
-          EXPECTED_DATABASE_HOST: ep-summer-block-ao96vk9c.c-2.ap-southeast-1.aws.neon.tech
-          ADMIN_UPDATE: ${{ inputs.admin_update }}
-        run: node scripts/production-migration.cjs admin
-      - name: Existing account has linked records
-        if: steps.update_admin.outputs.linked_records == 'true'
-        run: exit 1
       - name: Rotate passwords for a completed provisioning run
         if: inputs.admin_update == '' && inputs.account_handoff != ''
         env:
@@ -53,7 +42,7 @@ jobs:
           ACCOUNT_HANDOFF: ${{ inputs.account_handoff }}
         run: node scripts/production-migration.cjs handoff
       - name: Verify the target and encrypt a database backup
-        if: inputs.admin_update == '' && inputs.account_handoff == ''
+        if: inputs.account_handoff == '' && (inputs.admin_update == '' || inputs.recipient_certificate != '')
         id: check
         env:
           DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
@@ -70,12 +59,28 @@ jobs:
             openssl cms -encrypt -binary -aes-256-gcm -outform DER \
               -out "$RUNNER_TEMP/caseroute-backup.cms" "$RUNNER_TEMP/recipient.pem"
       - uses: actions/upload-artifact@v4
-        if: inputs.admin_update == '' && inputs.account_handoff == ''
+        id: backup
+        if: steps.check.outcome == 'success'
         with:
           name: encrypted-database-backup
           path: ${{ runner.temp }}/caseroute-backup.cms
           retention-days: 7
           if-no-files-found: error
+      - name: Update the provisioned admin
+        id: update_admin
+        if: inputs.admin_update != ''
+        env:
+          DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
+          EXPECTED_DATABASE_HOST: ep-summer-block-ao96vk9c.c-2.ap-southeast-1.aws.neon.tech
+          ADMIN_UPDATE: ${{ inputs.admin_update }}
+          RESET_BACKUP_ID: ${{ steps.backup.outputs.artifact-id }}
+        run: node scripts/production-migration.cjs admin
+      - name: Existing account has linked records
+        if: steps.update_admin.outputs.linked_records == 'true'
+        run: exit 1
+      - name: Reset accounts have documents in private object storage
+        if: steps.update_admin.outputs.external_documents == 'true'
+        run: exit 1
       - name: Apply Prisma migrations
         if: inputs.admin_update == '' && inputs.account_handoff == ''
         env:

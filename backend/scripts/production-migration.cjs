@@ -1,5 +1,6 @@
-const { appendFileSync } = require('node:fs');
+const { appendFileSync, readFileSync } = require('node:fs');
 const { createDecipheriv, randomBytes } = require('node:crypto');
+const { join } = require('node:path');
 const { Client } = require('pg');
 const bcrypt = require('bcryptjs');
 
@@ -160,18 +161,43 @@ async function updateAdmin(client) {
       }
     }
     if (!plaintext) throw new Error('No matching active admin session.');
-    const { email, password, replaceExisting } = JSON.parse(plaintext.toString('utf8'));
+    const { email, password, replaceExisting, resetNonAdmins } = JSON.parse(plaintext.toString('utf8'));
     if (typeof email !== 'string' || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
         typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
       throw new Error('Invalid email or password.');
     }
+    if (resetNonAdmins === true) {
+      if (!/^\d+$/.test(process.env.RESET_BACKUP_ID || '')) throw new Error('Reset requires a saved backup.');
+      await client.query(`SET LOCAL lock_timeout = '5s'`);
+      await client.query(readFileSync(join(__dirname, 'production-reset-scope.sql'), 'utf8'));
+    }
     const { rows: duplicates } = await client.query(`
-      SELECT id FROM public."User" WHERE lower(email) = lower($1) AND id <> $2 FOR UPDATE
+      SELECT id, role FROM public."User" WHERE lower(email) = lower($1) AND id <> $2 FOR UPDATE
     `, [email, admin.id]);
     if (duplicates.length > 1 || (duplicates.length === 1 && replaceExisting !== true)) {
       throw new Error('The requested email is already assigned to another account.');
     }
-    if (duplicates.length === 1) {
+    if (resetNonAdmins === true) {
+      if (duplicates.length !== 1 || !['USER', 'LAWYER'].includes(duplicates[0].role)) {
+        throw new Error('The requested email is not assigned to an account in the reset scope.');
+      }
+      const { rows: [coverage] } = await client.query(`
+        SELECT
+          EXISTS (SELECT 1 FROM public."Document" WHERE id IN (SELECT id FROM reset_documents) AND "objectKey" IS NOT NULL)
+          OR EXISTS (SELECT 1 FROM public."VerificationRecord" WHERE "lawyerId" IN (SELECT id FROM reset_users)
+            AND "documentKey" IS NOT NULL) AS external_documents
+      `);
+      if (coverage.external_documents) {
+        await client.query('ROLLBACK');
+        appendFileSync(process.env.GITHUB_OUTPUT, 'external_documents=true\n');
+        return;
+      }
+      await client.query(readFileSync(join(__dirname, 'production-reset-apply.sql'), 'utf8'));
+      const { rows: [verification] } = await client.query(`
+        SELECT EXISTS (SELECT 1 FROM public."User" WHERE role IN ('USER', 'LAWYER')) AS remaining
+      `);
+      if (verification.remaining) throw new Error('The reset left a client or lawyer account.');
+    } else if (duplicates.length === 1) {
       const { rows: [{ linked }] } = await client.query(`
         SELECT EXISTS (
           SELECT 1 FROM public."Case" WHERE $1 IN ("userId", "lawyerId")
