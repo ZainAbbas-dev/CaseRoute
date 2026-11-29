@@ -28,6 +28,15 @@ test('keeps existing Resend settings as the default', () => {
   assert.deepEqual(config.invalid, []);
 });
 
+test('uses the known frontend only on the CaseRoute production Render service', () => {
+  const env = { ...brevoEnv, FRONTEND_URL: '', RENDER_EXTERNAL_HOSTNAME: 'caseroute-backend.onrender.com' };
+  const config = authMailConfig(env);
+  assert.equal(config.origin, 'https://case-route.vercel.app');
+  assert.deepEqual(config.invalid, []);
+  assert.equal(authMailConfig({ ...env, FRONTEND_URL: 'https://app.example.test' }).origin, 'https://app.example.test');
+  assert.deepEqual(authMailConfig({ ...env, RENDER_EXTERNAL_HOSTNAME: 'preview.onrender.com' }).invalid, ['FRONTEND_URL']);
+});
+
 test('sends verification and reset messages using the Brevo API contract', async (t) => {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {

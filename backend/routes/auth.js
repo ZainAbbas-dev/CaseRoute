@@ -243,6 +243,7 @@ router.post('/verification/send', requireSession, async (req, res, next) => {
       await prisma.emailVerification.deleteMany({ where: { userId: req.user.id, digest: code } });
       return res.status(502).json({ error: 'Could not send verification email.' });
     }
+    console.info(`Verification email accepted by provider (${mail.provider}).`);
     res.sendStatus(204);
   } catch (error) { next(error); }
 });

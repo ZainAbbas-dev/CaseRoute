@@ -64,6 +64,7 @@ app.use((error, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
-  const { invalid } = authMailConfig();
+  const { invalid, provider } = authMailConfig();
   if (invalid.length) console.warn(`Auth email unavailable. Check settings: ${invalid.join(', ')}`);
+  else console.info(`Auth email configured (${provider}).`);
 });

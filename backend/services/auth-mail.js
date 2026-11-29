@@ -23,6 +23,10 @@ function authMailConfig(env = process.env) {
   } catch {
     // The settings reported below identify an absent or invalid URL.
   }
+  if (!origin && (env.RENDER_EXTERNAL_HOSTNAME === 'caseroute-backend.onrender.com' ||
+      env.RENDER_SERVICE_ID === 'srv-d7ra9agsfn5c73caank0')) {
+    origin = 'https://case-route.vercel.app';
+  }
   if (!origin) invalid.push('FRONTEND_URL');
   return { provider, apiKey, from, origin, invalid };
 }
