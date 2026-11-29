@@ -35,12 +35,16 @@ jobs:
           node-version: 24
       - run: npm ci --include=dev
       - name: Update the provisioned admin
+        id: update_admin
         if: inputs.admin_update != ''
         env:
           DATABASE_URL: ${{ secrets.CASEROUTE_PRODUCTION_DATABASE_URL }}
           EXPECTED_DATABASE_HOST: ep-summer-block-ao96vk9c.c-2.ap-southeast-1.aws.neon.tech
           ADMIN_UPDATE: ${{ inputs.admin_update }}
         run: node scripts/production-migration.cjs admin
+      - name: Existing account has linked records
+        if: steps.update_admin.outputs.linked_records == 'true'
+        run: exit 1
       - name: Rotate passwords for a completed provisioning run
         if: inputs.admin_update == '' && inputs.account_handoff != ''
         env:

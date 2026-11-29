@@ -160,13 +160,40 @@ async function updateAdmin(client) {
       }
     }
     if (!plaintext) throw new Error('No matching active admin session.');
-    const { email, password } = JSON.parse(plaintext.toString('utf8'));
+    const { email, password, replaceExisting } = JSON.parse(plaintext.toString('utf8'));
     if (typeof email !== 'string' || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
         typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
       throw new Error('Invalid email or password.');
     }
-    const duplicate = await client.query('SELECT 1 FROM public."User" WHERE lower(email) = lower($1) AND id <> $2', [email, admin.id]);
-    if (duplicate.rowCount) throw new Error('The requested email is already assigned to another account.');
+    const { rows: duplicates } = await client.query(`
+      SELECT id FROM public."User" WHERE lower(email) = lower($1) AND id <> $2 FOR UPDATE
+    `, [email, admin.id]);
+    if (duplicates.length > 1 || (duplicates.length === 1 && replaceExisting !== true)) {
+      throw new Error('The requested email is already assigned to another account.');
+    }
+    if (duplicates.length === 1) {
+      const { rows: [{ linked }] } = await client.query(`
+        SELECT EXISTS (
+          SELECT 1 FROM public."Case" WHERE $1 IN ("userId", "lawyerId")
+          UNION ALL SELECT 1 FROM public."Document" WHERE "uploadedBy" = $1
+          UNION ALL SELECT 1 FROM public."Message" WHERE $1 IN ("senderId", "recipientId")
+          UNION ALL SELECT 1 FROM public."LawyerProfile" WHERE "userId" = $1
+          UNION ALL SELECT 1 FROM public."VerificationRecord" WHERE $1 IN ("lawyerId", "reviewerId")
+          UNION ALL SELECT 1 FROM public."CaseRequest" WHERE "lawyerId" = $1
+          UNION ALL SELECT 1 FROM public."CaseHistory" WHERE "actorId" = $1
+          UNION ALL SELECT 1 FROM public."CaseUpdate" WHERE "authorId" = $1
+          UNION ALL SELECT 1 FROM public."CallRecord" WHERE $1 IN ("callerId", "recipientId")
+          UNION ALL SELECT 1 FROM public."AuditLog" WHERE "actorId" = $1
+          UNION ALL SELECT 1 FROM public."AssistantThread" WHERE "userId" = $1
+        ) AS linked
+      `, [duplicates[0].id]);
+      if (linked) {
+        await client.query('ROLLBACK');
+        appendFileSync(process.env.GITHUB_OUTPUT, 'linked_records=true\n');
+        return;
+      }
+      await client.query('DELETE FROM public."User" WHERE id = $1', [duplicates[0].id]);
+    }
     await client.query(`
       UPDATE public."User"
       SET email = $1, password = $2, "resetToken" = NULL, "resetTokenExpiry" = NULL
