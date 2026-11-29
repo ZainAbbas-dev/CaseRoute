@@ -12,7 +12,8 @@ import styles from "../_components/desk.module.css";
 const resources = {
   stats: ["/stats", "Dashboard totals and lawyer registry"],
   queue: ["/verification-queue", "Verification queue"],
-  stalled: ["/stalled-cases", "Stalled cases"],
+  oversight: ["/case-oversight", "Case oversight"],
+  accounts: ["/accounts", "User accounts"],
 };
 
 export default function AdminDashboard() {
@@ -49,14 +50,17 @@ export default function AdminDashboard() {
 
   const refresh = () => setRevision((value) => value + 1);
 
-  async function runAction(section, path, updateRecords) {
+  async function runAction(section, path, updateRecords, body = null, workflow = false) {
     if (busy) return;
     setBusy(path);
     setFeedback(null);
     try {
-      const { data } = await axios.put(`${apiBase}/api/admin${path}`, null, { headers: authHeaders() });
+      const options = { headers: authHeaders() };
+      const { data } = workflow
+        ? await axios.post(`${apiBase}/api/workflow${path}`, body, options)
+        : await axios.put(`${apiBase}/api/admin${path}`, body, options);
       setRecords((previous) => updateRecords(previous, data));
-      setFeedback({ section, text: data.message });
+      setFeedback({ section, text: data.message || "Case status updated." });
       refresh();
     } catch (error) {
       setFeedback({ section, error: true, text: error.response?.data?.error || "Could not complete this action. Try again." });
@@ -66,10 +70,9 @@ export default function AdminDashboard() {
     }
   }
 
-  function reviewLawyer(id, decision) {
-    runAction("queue", `/lawyer/${id}/${decision}`, (previous) => ({
-      ...previous, queue: previous.queue.filter((lawyer) => lawyer.id !== id),
-    }));
+  function reviewLawyer(id, decision, reason) {
+    const section = decision === "suspend" ? "stats" : "queue";
+    runAction(section, `/lawyer/${id}/${decision}`, (previous) => previous, { reason });
   }
 
   function issueStrike(lawyer) {
@@ -81,13 +84,6 @@ export default function AdminDashboard() {
         lawyers: previous.stats.lawyers.map((item) => item.id === lawyer.id
           ? { ...item, strikes: data.strikes, isBanned: data.isBanned } : item),
       },
-    }));
-  }
-
-  function reopenCase(item) {
-    if (!confirm(`Return “${item.title}” to the marketplace?`)) return;
-    runAction("stalled", `/cases/${item.id}/reopen`, (previous) => ({
-      ...previous, stalled: previous.stalled.filter((entry) => entry.id !== item.id),
     }));
   }
 
@@ -148,34 +144,55 @@ export default function AdminDashboard() {
                         <h3>{lawyer.name}</h3>
                         <p>{lawyer.email}</p>
                         <p>{lawyer.lawyerProfile?.specialization || "General"}</p>
+                        <p>License: {lawyer.lawyerProfile?.licenseNumber || "Missing"}</p>
+                        <p>{lawyer.lawyerProfile?.jurisdiction}</p>
+                        <p>{lawyer.lawyerProfile?.qualifications}</p>
                       </div>
                       {lawyer.lawyerProfile?.barIdImageUrl ? (
                         <Image unoptimized src={lawyer.lawyerProfile.barIdImageUrl} width={520} height={145} alt={`Bar ID for ${lawyer.name}`} />
                       ) : <p>Bar ID image unavailable.</p>}
-                      <div className={styles.actions}>
-                        <button type="button" className={styles.button} disabled={busy !== null} onClick={() => reviewLawyer(lawyer.id, "verify")}>Approve &amp; Verify</button>
-                        <button type="button" className={styles.danger} disabled={busy !== null} onClick={() => reviewLawyer(lawyer.id, "reject")}>Reject</button>
-                      </div>
+                      <form className={styles.form} onSubmit={(event) => {
+                        event.preventDefault();
+                        const { reason, decision } = Object.fromEntries(new FormData(event.currentTarget));
+                        reviewLawyer(lawyer.id, decision, reason);
+                      }}>
+                        <label className={styles.field}>Decision <select name="decision"><option value="verify">Approve</option><option value="reject">Reject</option></select></label>
+                        <label className={styles.field}>Review reason <input name="reason" maxLength={2000} /><small>Required when rejecting.</small></label>
+                        <button className={styles.button} disabled={busy !== null}>Record decision</button>
+                      </form>
                     </li>
                   ))}
                 </ul>
               )}
           </section>
 
-          <section id="stalled-cases" className={styles.section} aria-labelledby="stalled-title">
-            <div className={styles.headerRow}><h2 id="stalled-title">Stalled Cases Monitor</h2></div>
-            {notice("stalled")}
-            {errors.stalled ? loadError("stalled") : !records.stalled ? <p role="status">Loading stalled cases…</p>
-              : records.stalled.length === 0 ? <p>No assigned cases are waiting for a first message.</p> : (
-                <ul>
-                  {records.stalled.map((item) => (
-                    <li key={item.id} className={styles.row}>
-                      <div><h3>{item.title}</h3><p>{item.user?.name || "Client"} · {item.lawyer?.name || "Lawyer"}</p></div>
-                      <button type="button" className={styles.secondary} disabled={busy !== null} onClick={() => reopenCase(item)}>Re-open to Marketplace</button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+          <section id="case-oversight" className={styles.section} aria-labelledby="oversight-title">
+            <h2 id="oversight-title">Case oversight</h2>
+            <p>Recent cases and status only. Case contents are restricted to the participants.</p>
+            {notice("oversight")}
+            {errors.oversight ? loadError("oversight") : !records.oversight ? <p>Loading cases…</p> : (
+              <ul>{records.oversight.map((item) => <li className={styles.row} key={item.id}>
+                <div><h3>Case {item.id}</h3><p className="capitalize">{item.status.replaceAll("_", " ").toLowerCase()} · {item.category || "Uncategorized"}</p></div>
+                {item.actions.length > 0 && <form className={styles.actions} onSubmit={(event) => {
+                  event.preventDefault();
+                  const body = Object.fromEntries(new FormData(event.currentTarget));
+                  runAction("oversight", `/cases/${item.id}/transition`, (previous) => previous, body, true);
+                }}>
+                  <label className={styles.field}>Action <select name="action">{item.actions.map((action) => <option key={action} value={action}>{action}</option>)}</select></label>
+                  <label className={styles.field}>Reason <input name="reason" required maxLength={2000} /></label>
+                  <button className={styles.secondary} disabled={busy !== null}>Apply</button>
+                </form>}
+              </li>)}</ul>
+            )}
+          </section>
+          <section id="accounts" className={styles.section} aria-labelledby="accounts-title">
+            <h2 id="accounts-title">User accounts</h2>
+            {errors.accounts ? loadError("accounts") : !records.accounts ? <p>Loading accounts…</p> : (
+              <ul>{records.accounts.map((account) => <li className={styles.row} key={account.id}>
+                <div><h3>{account.name}</h3><p>{account.email}</p></div>
+                <span className={styles.tag}>{account.role} · {account.emailVerifiedAt ? "Email verified" : "Email unverified"}</span>
+              </li>)}</ul>
+            )}
           </section>
 
           <section className={styles.section} aria-labelledby="registry-title">
@@ -193,9 +210,19 @@ export default function AdminDashboard() {
                           <td>{lawyer.lawyerProfile?.reviewCount ? lawyer.lawyerProfile.rating.toFixed(1) : "—"}</td>
                           <td>{lawyer.strikes} / 3</td>
                           <td><span className={`${styles.tag} ${lawyer.isBanned ? styles.warning : ""}`}>
-                            {lawyer.isBanned ? "Banned" : lawyer.isVerified ? "Verified" : "Unverified"}
+                            {lawyer.isBanned ? "Banned" : lawyer.lawyerProfile?.suspendedAt ? "Suspended" : lawyer.isVerified ? "Administrator approved" : "Unverified"}
                           </span></td>
-                          <td>{!lawyer.isBanned && <button type="button" className={styles.secondary} disabled={busy !== null} onClick={() => issueStrike(lawyer)} aria-label={`Issue strike to ${lawyer.name}`}>Issue strike</button>}</td>
+                          <td>{!lawyer.isBanned && <button type="button" className={styles.secondary} disabled={busy !== null} onClick={() => issueStrike(lawyer)} aria-label={`Issue strike to ${lawyer.name}`}>Issue strike</button>}
+                          {lawyer.isVerified && !lawyer.isBanned && <details className="mt-2"><summary>Suspend profile</summary>
+                            <form className={styles.form} onSubmit={(event) => {
+                              event.preventDefault();
+                              reviewLawyer(lawyer.id, "suspend", new FormData(event.currentTarget).get("reason"));
+                            }}>
+                              <label className={styles.field}>Suspension reason <input name="reason" required maxLength={2000} /></label>
+                              <button className={styles.danger} disabled={busy !== null}>Suspend</button>
+                            </form>
+                          </details>}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

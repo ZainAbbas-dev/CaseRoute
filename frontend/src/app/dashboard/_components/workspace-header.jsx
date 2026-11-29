@@ -20,7 +20,7 @@ export const workspaces = {
     home: "/dashboard/lawyer",
     links: [
       { label: "My cases", href: "/dashboard/lawyer" },
-      { label: "Marketplace", href: "/dashboard/lawyer#marketplace" },
+      { label: "Requests", href: "/dashboard/lawyer#requests" },
       { label: "Profile", href: "/dashboard/lawyer/profile" },
     ],
   },
@@ -29,7 +29,8 @@ export const workspaces = {
     links: [
       { label: "Overview", href: "/dashboard/admin" },
       { label: "Verification", href: "/dashboard/admin#verification" },
-      { label: "Stalled cases", href: "/dashboard/admin#stalled-cases" },
+      { label: "Case oversight", href: "/dashboard/admin#case-oversight" },
+      { label: "Accounts", href: "/dashboard/admin#accounts" },
     ],
   },
 };

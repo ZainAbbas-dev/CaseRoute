@@ -50,6 +50,12 @@ model LawyerProfile {
   userId         Int     @unique
   user           User    @relation(fields: [userId], references: [id])
   reviewCount   Int     @default(0)
+  qualifications String @default("")
+  licenseNumber String @default("")
+  jurisdiction String @default("")
+  biography String @default("")
+  available Boolean @default(false)
+  suspendedAt DateTime?
   barIdImageUrl String? // To store the license photo path/base64
 }
 
@@ -57,9 +63,16 @@ model Case {
   id          Int       @id @default(autoincrement())
   title       String
   description String
-  status      String    @default("PENDING")
+  status      String    @default("DRAFT")
   category    String?  
-  urgency     String?  
+  urgency     String?
+  jurisdiction String @default("")
+  location String @default("")
+  opposingParties String[] @default([])
+  importantDate DateTime?
+  details String @default("")
+  milestones CaseMilestone[]
+  updates CaseUpdate[]
   userId      Int
   user        User      @relation("ClientCases", fields: [userId], references: [id])
   lawyerId    Int?
@@ -152,6 +165,7 @@ model VerificationRecord {
   documentKey String?
   createdAt   DateTime       @default(now())
   decidedAt   DateTime?
+  reason      String?
 
   @@index([lawyerId, createdAt])
 }
@@ -163,11 +177,12 @@ model CaseRequest {
   lawyerId  Int
   lawyer    User              @relation(fields: [lawyerId], references: [id])
   status    CaseRequestStatus @default(PENDING)
+  reason    String?
   screening ConflictScreening?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
-  @@unique([caseId, lawyerId])
+  @@index([caseId, status])
   @@index([lawyerId, status])
 }
 
@@ -177,6 +192,7 @@ model ConflictScreening {
   result    ConflictResult @default(PENDING)
   notes     String?
   checkedAt DateTime?
+  potentialMatch Boolean @default(false)
 }
 
 model CaseHistory {
@@ -186,6 +202,9 @@ model CaseHistory {
   actorId   Int?
   actor     User?    @relation(fields: [actorId], references: [id])
   event     String
+  fromStatus String?
+  toStatus String?
+  reason String?
   createdAt DateTime @default(now())
 
   @@index([caseId, createdAt])
@@ -224,4 +243,26 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([resource, resourceId, createdAt])
+}
+
+model CaseMilestone {
+  id Int @id @default(autoincrement())
+  caseId Int
+  case Case @relation(fields: [caseId], references: [id])
+  kind String
+  title String
+  dueAt DateTime
+  completedAt DateTime?
+  @@index([caseId, dueAt])
+}
+
+model CaseUpdate {
+  id Int @id @default(autoincrement())
+  caseId Int
+  case Case @relation(fields: [caseId], references: [id])
+  authorId Int
+  body String
+  kind String
+  createdAt DateTime @default(now())
+  @@index([caseId, createdAt])
 }

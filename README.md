@@ -188,16 +188,23 @@ and the remaining stage dependencies.
 
 ---
 
-## 📡 API Endpoints
+## Core API
 
-| Method | Endpoint | Description |
+The workflow endpoints require a verified session. Case contents are restricted to participants. Administrators use the case oversight endpoint for status and permitted exceptional actions.
+
+| Method | Endpoint | Purpose |
 |---|---|---|
-|`POST` |	`/api/auth/register` |	Creates a new account, hashes the password, and assigns a user role |
-| `POST` | `/api/auth/login` | Authenticates a user and returns a JWT with role information |
-| `POST` | `/api/cases` | Submits a new case and triggers the simulated AI structuring pipeline |
-| `GET` | `/api/cases/:id/documents` | Fetches all secure vault documents for a specific case |
-| `POST` | `/api/cases/:id/documents` | Uploads a Base64-encoded document payload to the vault |
-| `GET` | `/api/match/:id` | Returns the algorithmically sorted list of best-fit lawyers for a case |
+| POST | `/api/auth/login` | Create a revocable session |
+| POST | `/api/workflow/assessment` | Preview a rule-based category, confidence, and urgency |
+| POST | `/api/workflow/cases` | Save a draft or submit a reviewed case |
+| GET | `/api/workflow/cases/:caseId` | Read case progress, milestones, and visible updates |
+| GET | `/api/workflow/cases/:caseId/recommendations` | Get scores and reasons for eligible lawyers |
+| POST | `/api/workflow/cases/:caseId/requests` | Open a lawyer request |
+| POST | `/api/workflow/requests/:requestId/:action` | Withdraw, decline, screen, or accept a request |
+| POST | `/api/workflow/cases/:caseId/transition` | Apply an authorized case transition |
+| GET | `/api/admin/case-oversight` | Read recent case metadata and available admin actions |
+
+Run `npm test` in `backend` for the deterministic classification tests. Deployment and migration instructions are above.
 
 ---
 

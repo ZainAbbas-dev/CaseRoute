@@ -31,7 +31,7 @@ registerChat(app, io);
 // Standard Routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/cases', require('./routes/cases'));
-app.use('/api/match', require('./routes/match'));
+app.use('/api/workflow', require('./routes/workflow'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/lawyer', require('./routes/lawyer')); 
 

@@ -84,3 +84,13 @@
   .hero { gap: 13px; }
   .table :is(th, td) { padding: 8px 7px; }
 }
+.field textarea, .field select {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid #bad1c7;
+  border-radius: 8px;
+  background: white;
+  font-weight: 450;
+}
+.field textarea { resize: vertical; }
+.field textarea:focus-visible { outline: 2px solid #398673; outline-offset: 3px; }

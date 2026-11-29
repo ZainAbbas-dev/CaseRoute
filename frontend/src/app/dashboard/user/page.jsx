@@ -16,8 +16,6 @@ export default function UserDashboard() {
   const [loadError, setLoadError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   
-  // 1. New state for handling the rating UI
-  const [ratingCaseId, setRatingCaseId] = useState(null);
 
   // Route Protection & Fetch Cases
   useEffect(() => {
@@ -44,21 +42,6 @@ export default function UserDashboard() {
 
   if (!user) return null;
 
-  // 2. New handler to resolve the case and submit a rating
-  const handleResolveAndRate = async (caseId, lawyerId, rating) => {
-    try {
-      const { data } = await axios.post(`${apiBase}/api/cases/${caseId}/resolve`, {
-        rating,
-        lawyerId
-      }, { headers: authHeaders() });
-      alert("Case resolved! Thank you for your feedback.");
-      setRatingCaseId(null);
-      setCases((items) => items.map((item) => item.id === caseId ? data.case : item));
-    } catch (err) {
-      alert("Error resolving case.");
-    }
-  };
-
   return (
     <>
       <WorkspaceHeader />
@@ -70,7 +53,7 @@ export default function UserDashboard() {
 
         {!isLoading && !loadError && (
           <dl className={styles.metrics} aria-label="My case totals">
-            {[["Awaiting assignment", "PENDING"], ["Assigned", "ASSIGNED"], ["Resolved", "RESOLVED"]].map(([label, status]) => (
+            {[["Awaiting assignment", "AWAITING_ASSIGNMENT"], ["Assigned", "ASSIGNED"], ["Resolved", "RESOLVED"]].map(([label, status]) => (
               <div key={status} className={styles.metric}>
                 <dt>{label}</dt><dd>{cases.filter((item) => item.status === status).length}</dd>
               </div>
@@ -108,40 +91,10 @@ export default function UserDashboard() {
 
                   <div className="flex flex-col items-end gap-2">
                     <span className="px-3 py-1 bg-yellow-100 text-yellow-800 text-xs font-bold rounded-full">
-                      {c.status}
+                      {c.status.replaceAll("_", " ").toLowerCase()}
                     </span>
                     
-                    {/* Resolve and Rate UI Logic */}
-                    {c.status === "ASSIGNED" && (
-                      <div className="mt-2">
-                        {ratingCaseId === c.id ? (
-                          <div className="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-100">
-                            {[1, 2, 3, 4, 5].map((star) => (
-                              <button 
-                                key={star} 
-                                onClick={() => handleResolveAndRate(c.id, c.lawyerId, star)}
-                                className="text-xl hover:scale-125 transition"
-                              >
-                                ⭐
-                              </button>
-                            ))}
-                            <button 
-                              onClick={() => setRatingCaseId(null)} 
-                              className="text-[10px] font-bold text-slate-400 ml-2"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button 
-                            onClick={() => setRatingCaseId(c.id)}
-                            className="bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-green-700 transition"
-                          >
-                            Mark as Resolved
-                          </button>
-                        )}
-                      </div>
-                    )}
+
                   </div>
                 </div>
 
@@ -159,7 +112,7 @@ export default function UserDashboard() {
                       View Case Details &rarr;
                     </button>
 
-                    {c.status === "ASSIGNED" && (
+                    {c.lawyerId && !["CLOSED", "CANCELLED"].includes(c.status) && (
                       <button
                         onClick={() => router.push(`/dashboard/chat/${c.id}`)}
                         className="bg-teal-900 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-teal-800 transition"

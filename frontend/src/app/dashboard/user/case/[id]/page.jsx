@@ -8,15 +8,21 @@ import axios from "axios";
 import useAuthStore from "../../../../../store/useAuthStore";
 import { apiBase, authHeaders } from "../../../../../lib/api";
 import styles from "./workspace.module.css";
+import CaseProgress from "../../../_components/case-progress";
 import WorkspaceHeader from "../../../_components/workspace-header";
 
 const stages = [
-  { status: "PENDING", label: "Submitted", description: "Your case request has been received." },
-  { status: "ASSIGNED", label: "Lawyer assigned", description: "Your lawyer can review the case and discuss next steps." },
-  { status: "RESOLVED", label: "Resolved", description: "The case is closed and its documents are read-only." },
+  { status: "DRAFT", label: "Draft" }, { status: "SUBMITTED", label: "Submitted" },
+  { status: "UNDER_ASSESSMENT", label: "Under assessment" },
+  { status: "AWAITING_ASSIGNMENT", label: "Awaiting lawyer assignment" },
+  { status: "ASSIGNED", label: "Assigned" }, { status: "IN_PROGRESS", label: "In progress" },
+  { status: "RESOLVED", label: "Resolved" }, { status: "CLOSED", label: "Closed" },
 ];
 
 function CaseStages({ status }) {
+  if (status === "CANCELLED" || status === "ON_HOLD") {
+    return <p role="status">{status === "ON_HOLD" ? "On hold" : "Cancelled"}</p>;
+  }
   const current = stages.findIndex((stage) => stage.status === status);
   return (
     <ol className={styles.stages}>
@@ -42,6 +48,7 @@ export default function CaseDetailsPage() {
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [revision, setRevision] = useState(0);
   const caseUrl = `${apiBase}/api/cases`;
   const chatUrl = `/dashboard/chat/${id}`;
 
@@ -77,9 +84,11 @@ export default function CaseDetailsPage() {
       controller.abort();
       window.removeEventListener("focus", load);
     };
-  }, [caseUrl, id, router, user]);
+  }, [caseUrl, id, router, user, revision]);
 
-  const resolved = detail?.status === "RESOLVED";
+  const resolved = ["RESOLVED", "CLOSED", "CANCELLED"].includes(detail?.status);
+  const isLawyer = user?.role === "LAWYER";
+  const canEditDocuments = !isLawyer && !resolved;
   const latestDocument = documents[0];
   const lawyer = detail?.lawyer?.name;
 
@@ -103,7 +112,7 @@ export default function CaseDetailsPage() {
   async function uploadDocument(event) {
     const file = event.target.files[0];
     event.target.value = "";
-    if (!file || resolved) return;
+    if (!file || !canEditDocuments) return;
     setUploading(true);
     setActionError("");
     try {
@@ -125,7 +134,7 @@ export default function CaseDetailsPage() {
   }
 
   async function deleteDocument(docId) {
-    if (resolved || !window.confirm("Remove this document?")) return;
+    if (!canEditDocuments || !window.confirm("Remove this document?")) return;
     setActionError("");
     try {
       await axios.delete(`${caseUrl}/documents/${docId}`, { headers: authHeaders() });
@@ -139,7 +148,7 @@ export default function CaseDetailsPage() {
     <div className={styles.workspace}>
       <WorkspaceHeader messagesHref={lawyer ? chatUrl : undefined} />
       <main className={styles.main}>
-        <div className={styles.crumb}><Link href="/dashboard/user">My cases</Link><span aria-hidden="true"> / </span>Case {id}</div>
+        <div className={styles.crumb}><Link href={isLawyer ? "/dashboard/lawyer" : "/dashboard/user"}>My cases</Link><span aria-hidden="true"> / </span>Case {id}</div>
         {loadError ? <p role="alert">{loadError}</p> : !detail ? <p role="status">Loading case…</p> : (
           <div className={styles.layout}>
             <aside className={styles.panel}>
@@ -156,7 +165,7 @@ export default function CaseDetailsPage() {
             <div className={styles.content}>
               <section className={styles.hero}>
                 <Building2 className={styles.art} size={250} strokeWidth={0.65} aria-hidden="true" />
-                <span className={styles.badge}>{resolved ? "Case closed" : "Next action"}</span>
+                <span className={styles.badge}>{resolved ? "Case archive" : "Next action"}</span>
                 <h2>{resolved ? "Review your case archive" : latestDocument ? "Review your case documents" : lawyer ? "Contact your lawyer" : "Prepare your case documents"}</h2>
                 <p>{detail.description}</p>
                 {latestDocument ? (
@@ -172,10 +181,11 @@ export default function CaseDetailsPage() {
                   <Link className={styles.outline} href={chatUrl}>{message ? "Reply" : "Open messages"}</Link>
                 </section>
               )}
+              <CaseProgress caseId={id} isLawyer={isLawyer} onChange={() => setRevision((value) => value + 1)} />
               <section id="case-documents" className={styles.panel}>
                 <div className={styles.sectionHeading}>
                   <h2>Documents</h2>
-                  {!resolved && <label className={styles.outline}>
+                  {canEditDocuments && <label className={styles.outline}>
                     <Upload size={16} /> {uploading ? "Uploading…" : "Upload"}
                     <input className="sr-only" type="file" onChange={uploadDocument} disabled={uploading} />
                   </label>}
@@ -188,7 +198,7 @@ export default function CaseDetailsPage() {
                       <span className={styles.fileIcon}><FileText size={20} /></span>
                       <div><strong>{doc.fileName}</strong><p>{new Date(doc.createdAt).toLocaleDateString()}</p></div>
                       <button className={styles.iconButton} aria-label={`Download ${doc.fileName}`} onClick={() => openDocument(doc.id)}><ArrowUpRight size={20} /></button>
-                      {!resolved && <button className={styles.iconButton} aria-label={`Remove ${doc.fileName}`} onClick={() => deleteDocument(doc.id)}><Trash2 size={17} /></button>}
+                      {canEditDocuments && <button className={styles.iconButton} aria-label={`Remove ${doc.fileName}`} onClick={() => deleteDocument(doc.id)}><Trash2 size={17} /></button>}
                     </li>
                   ))}
                 </ul>

@@ -9,7 +9,7 @@ function findMemberCase(caseId, userId) {
   if (!Number.isSafeInteger(caseId) || caseId <= 0 || caseId > 2147483647) return null;
   return prisma.case.findFirst({
     where: { id: caseId, OR: [{ userId }, { lawyerId: userId }] },
-    select: { id: true, userId: true, lawyerId: true },
+    select: { id: true, userId: true, lawyerId: true, status: true },
   });
 }
 
@@ -52,6 +52,10 @@ function registerChat(app, io) {
         const user = await readSession(socket.handshake.auth.token);
         const caseRecord = user?.emailVerifiedAt && await findMemberCase(Number(payload.caseId), user.id);
         if (!caseRecord) return acknowledge({ error: 'You do not have access to this chat.' });
+
+        if (['RESOLVED', 'CLOSED', 'CANCELLED'].includes(caseRecord.status)) {
+          return acknowledge({ error: 'This conversation is read-only.' });
+        }
 
         const fields = { senderId: user.id, caseId: caseRecord.id, requestId, text };
         const message = await prisma.message.upsert({

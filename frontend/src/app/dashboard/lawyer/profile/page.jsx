@@ -36,6 +36,11 @@ export default function LawyerProfileEditor() {
         if (controller.signal.aborted) return;
         setProfile({
           specialization: data?.specialization || "",
+          qualifications: data?.qualifications || "",
+          licenseNumber: data?.licenseNumber || "",
+          jurisdiction: data?.jurisdiction || "",
+          biography: data?.biography || "",
+          available: data?.available ?? false,
           experience: data?.experience ?? 0,
           location: data?.location || "",
           profileImage: data?.profileImage || "",
@@ -79,9 +84,9 @@ export default function LawyerProfileEditor() {
     setSaving(true);
     setError("");
     try {
-      const { specialization, experience, location, profileImage } = profile;
+      const { barIdImageUrl, ...fields } = profile;
       await axios.put(profileUrl, {
-        specialization, experience: Number(experience), location, profileImage,
+        ...fields, experience: Number(fields.experience),
         ...(idImage && { barIdImageUrl: idImage }),
       }, { headers: authHeaders() });
       router.push("/dashboard/lawyer");
@@ -121,6 +126,20 @@ export default function LawyerProfileEditor() {
                     <input required maxLength={100} value={profile.location} onChange={(event) => setProfile({ ...profile, location: event.target.value })} />
                   </label>
                 </div>
+                <div className={styles.grid}>
+                  {Object.entries({ qualifications: "Professional qualifications", licenseNumber: "Bar registration or license number", jurisdiction: "Jurisdiction" }).map(([key, label]) => (
+                    <label key={key} className={styles.field}>{label}
+                      <input maxLength={key === "qualifications" ? 400 : 100} value={profile[key]} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} />
+                    </label>
+                  ))}
+                </div>
+                <label className={styles.field}>Professional biography
+                  <textarea rows={4} maxLength={2000} value={profile.biography} onChange={(event) => setProfile({ ...profile, biography: event.target.value })} />
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={profile.available} onChange={(event) => setProfile({ ...profile, available: event.target.checked })} />
+                  Available for new case requests
+                </label>
                 <div className={styles.grid}>
                   <div className={styles.card}>
                     <label className={styles.field}>Profile photo

@@ -1,91 +1,89 @@
 "use client";
 
-import { apiBase, authHeaders } from "../../../../lib/api";
-
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import useAuthStore from "../../../../store/useAuthStore";
 import axios from "axios";
+import { apiBase, authHeaders } from "../../../../lib/api";
 import WorkspaceHeader from "../../_components/workspace-header";
+import styles from "../../_components/desk.module.css";
 
 export default function NewCasePage() {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  
-  const user = useAuthStore((state) => state.user);
   const router = useRouter();
+  const [review, setReview] = useState(null);
+  const [category, setCategory] = useState("");
+  const [draft, setDraft] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!user) return;
-    setIsSubmitting(true);
-
+  async function submit(event) {
+    event.preventDefault();
+    const isDraft = event.nativeEvent.submitter?.value === "draft";
+    setBusy(true);
+    setError("");
     try {
-      await axios.post(`${apiBase}/api/cases`, {
-        title,
-        description,
-        userId: user.id
-      }, { headers: authHeaders() });
-      // Once successful, send them back to the dashboard
-      router.push("/dashboard/user");
+      const source = draft || Object.fromEntries(new FormData(event.currentTarget));
+      const details = {
+        ...source,
+        opposingParties: typeof source.opposingParties === "string"
+          ? source.opposingParties.split(/[,\n]/).map((part) => part.trim()).filter(Boolean)
+          : source.opposingParties,
+      };
+      const options = { headers: authHeaders() };
+      if (review || isDraft) {
+        const { data } = await axios.post(`${apiBase}/api/workflow/cases`, { ...details, category, confirm: !isDraft }, options);
+        router.push(`/dashboard/user/case/${data.id}`);
+      } else {
+        const { data } = await axios.post(`${apiBase}/api/workflow/assessment`, details, options);
+        setDraft(details);
+        setCategory(data.category);
+        setReview(data);
+      }
     } catch (error) {
-      console.error("Error submitting case", error);
-      setIsSubmitting(false);
+      setError(error.response?.data?.error || "Could not save this case.");
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
   return (
     <>
       <WorkspaceHeader />
-      <main className="p-4 md:p-8">
-        <div className="max-w-3xl mx-auto bg-white p-8 rounded-xl shadow-sm border border-gray-100">
-          <h1 className="text-2xl font-bold text-gray-800 mb-2">Submit a New Legal Case</h1>
-          <p className="text-gray-500 mb-8">Describe your situation. In the next phase, our AI will automatically structure this for the right lawyer.</p>
-
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Case Title (Brief summary)</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g., Property Dispute with Landlord"
-                className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-              />
+      <main className={styles.desk}>
+        <div className={styles.hero}><div><h1>Submit a legal case</h1><p>Describe the matter, then review the suggested category.</p></div></div>
+        <section className={`${styles.section} mt-4`}>
+          <form className={styles.form} onSubmit={submit}>
+            <div hidden={!!review}>
+              <fieldset className={styles.form} disabled={!!review || busy}>
+                <label className={styles.field}>Case title <input name="title" required maxLength={160} placeholder="e.g., Property Dispute with Landlord" /></label>
+                <label className={styles.field}>Case description <textarea name="description" required maxLength={10000} rows={5} /></label>
+                <div className={styles.grid}>
+                  <label className={styles.field}>City or location <input name="location" required maxLength={100} /></label>
+                  <label className={styles.field}>Jurisdiction <input name="jurisdiction" required maxLength={100} /></label>
+                </div>
+                <label className={styles.field}>Opposing parties or related entities <textarea name="opposingParties" maxLength={4500} rows={2} /><small>Separate names with commas or line breaks.</small></label>
+                <label className={styles.field}>Important date or deadline <input name="importantDate" type="date" /></label>
+                <label className={styles.field}>Additional details <textarea name="details" maxLength={5000} rows={3} /></label>
+              </fieldset>
             </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Full Description</label>
-              <textarea
-                required
-                rows="6"
-                placeholder="Explain what happened in detail..."
-                className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500 outline-none resize-none"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              ></textarea>
-            </div>
-
-            <div className="flex gap-4">
-              <button
-                type="button"
-                onClick={() => router.push("/dashboard/user")}
-                className="px-6 py-3 text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 font-semibold transition"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-6 py-3 bg-teal-600 text-white rounded-lg hover:bg-teal-700 font-semibold transition disabled:opacity-50"
-              >
-                {isSubmitting ? "Submitting..." : "Submit Case"}
-              </button>
+            {review && (
+              <div className={styles.form}>
+                <h2>Review your assessment</h2>
+                <p>Rule-based confidence: {review.confidence.toLowerCase()} · Urgency: {review.urgency.toLowerCase()}. This is a screening estimate, not legal advice.</p>
+                <label className={styles.field}>Case category
+                  <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                    {review.categories.map((name) => <option key={name} value={name}>{name.toLowerCase()}</option>)}
+                  </select>
+                </label>
+              </div>
+            )}
+            {error && <p className={`${styles.notice} ${styles.error}`} role="alert">{error}</p>}
+            <div className={styles.actions}>
+              <button disabled={busy} className={styles.button}>{review ? "Confirm case submission" : "Review assessment"}</button>
+              {review ? <button type="button" disabled={busy} className={styles.secondary} onClick={() => { setReview(null); setDraft(null); }}>Edit case details</button>
+                : <button type="submit" value="draft" disabled={busy} className={styles.secondary}>Save draft</button>}
             </div>
           </form>
-        </div>
+        </section>
       </main>
     </>
   );
