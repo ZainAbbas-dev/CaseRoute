@@ -1,7 +1,9 @@
 const { Resend } = require('resend');
 
 function authMailConfig(env = process.env) {
-  const provider = env.AUTH_EMAIL_PROVIDER?.trim().toLowerCase() || 'resend';
+  const isCaseRouteRender = env.RENDER_EXTERNAL_HOSTNAME === 'caseroute-backend.onrender.com' ||
+    env.RENDER_SERVICE_ID === 'srv-d7ra9agsfn5c73caank0';
+  const provider = env.AUTH_EMAIL_PROVIDER?.trim().toLowerCase() || (isCaseRouteRender ? 'brevo' : 'resend');
   const invalid = [];
   let apiKey;
   let from;
@@ -23,8 +25,7 @@ function authMailConfig(env = process.env) {
   } catch {
     // The settings reported below identify an absent or invalid URL.
   }
-  if (!origin && (env.RENDER_EXTERNAL_HOSTNAME === 'caseroute-backend.onrender.com' ||
-      env.RENDER_SERVICE_ID === 'srv-d7ra9agsfn5c73caank0')) {
+  if (!origin && isCaseRouteRender) {
     origin = 'https://case-route.vercel.app';
   }
   if (!origin) invalid.push('FRONTEND_URL');

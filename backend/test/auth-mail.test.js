@@ -35,6 +35,9 @@ test('uses the known frontend only on the CaseRoute production Render service', 
   assert.deepEqual(config.invalid, []);
   assert.equal(authMailConfig({ ...env, FRONTEND_URL: 'https://app.example.test' }).origin, 'https://app.example.test');
   assert.deepEqual(authMailConfig({ ...env, RENDER_EXTERNAL_HOSTNAME: 'preview.onrender.com' }).invalid, ['FRONTEND_URL']);
+  const productionDefault = authMailConfig({ ...env, AUTH_EMAIL_PROVIDER: '' });
+  assert.equal(productionDefault.provider, 'brevo');
+  assert.deepEqual(productionDefault.invalid, []);
 });
 
 test('sends verification and reset messages using the Brevo API contract', async (t) => {

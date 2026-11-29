@@ -148,9 +148,10 @@ Use Node.js 24 and PostgreSQL. Copy `backend/.env.example` to `backend/.env` and
 and set `FRONTEND_URL` to the frontend origin. Email verification and password
 recovery support Brevo and Resend. For Brevo, set `AUTH_EMAIL_PROVIDER=brevo`,
 `BREVO_API_KEY` and `BREVO_FROM_EMAIL` to the email address verified in Brevo.
-The default provider is Resend, which uses `RESEND_API_KEY` and
-`RESEND_FROM_EMAIL` from a verified sender domain. Configure test email
-capture separately when running automated checks.
+On CaseRoute's production Render service, Brevo and the live frontend origin
+are the defaults. Other environments default to Resend, which uses
+`RESEND_API_KEY` and `RESEND_FROM_EMAIL` from a verified sender domain.
+Configure test email capture separately when running automated checks.
 
 On a new database, run these commands in `backend`:
 
