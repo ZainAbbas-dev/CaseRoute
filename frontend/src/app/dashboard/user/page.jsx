@@ -58,7 +58,7 @@ export default function UserDashboard() {
         {loadError ? <p role="alert" className={`${styles.notice} ${styles.error}`}>{loadError}</p> : isLoading ? (
           <p className="text-black">Loading your cases...</p>
         ) : cases.length === 0 ? (
-          <div className="bg-white p-10 rounded-xl shadow-sm border border-brand-100 text-center">
+          <div className="bg-dashboard-surface p-10 rounded-xl shadow-sm border border-brand-100 text-center">
             <h2 className="text-xl font-semibold text-black mb-2">
               No Active Cases
             </h2>
@@ -71,7 +71,7 @@ export default function UserDashboard() {
             {cases.map((c) => (
               <div
                 key={c.id}
-                className="bg-white p-8 rounded-2xl shadow-sm border border-brand-200 flex flex-col gap-4"
+                className="bg-dashboard-surface p-8 rounded-2xl shadow-sm border border-brand-200 flex flex-col gap-4"
               >
                 <div className="flex flex-wrap justify-between items-start gap-4">
                   <div className="min-w-0 flex-1 basis-48">
