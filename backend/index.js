@@ -12,7 +12,11 @@ const server = http.createServer(app);
 
 const origins = new Set(['http://localhost:3000', 'https://case-route.vercel.app', process.env.FRONTEND_URL].filter(Boolean));
 function allowedOrigin(origin, callback) {
-  callback(null, !origin || origins.has(origin));
+  // Vercel deployment URLs are scoped to this project's existing owner.
+  // Do not allow arbitrary *.vercel.app origins.
+  const ownedDeployment = typeof origin === 'string' &&
+    /^https:\/\/case-route-[a-z0-9]+-iamzainabbass-gmailcoms-projects\.vercel\.app$/.test(origin);
+  callback(null, !origin || origins.has(origin) || ownedDeployment);
 }
 
 const io = new Server(server, {
