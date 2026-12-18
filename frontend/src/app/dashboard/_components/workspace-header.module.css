@@ -1,7 +1,7 @@
 .header {
   color: #faf7f0;
-  background: var(--ui-zinc-800);
-  border-bottom: 1px solid var(--ui-zinc-700);
+  background: var(--ui-brand-800);
+  border-bottom: 1px solid var(--ui-brand-700);
 }
 
 .bar {
@@ -25,7 +25,7 @@
   letter-spacing: -.04em;
 }
 
-.brand svg { color: var(--ui-zinc-300); }
+.brand svg { color: var(--ui-brand-300); }
 .nav, .account { display: flex; align-items: center; gap: 8px; }
 .nav a, .signOut {
   display: inline-flex;
@@ -39,9 +39,9 @@
   white-space: nowrap;
 }
 
-.nav a[aria-current], .nav a:hover, .signOut:hover { background: var(--ui-zinc-700); }
+.nav a[aria-current], .nav a:hover, .signOut:hover { background: var(--ui-brand-700); }
 .brand:focus-visible, .nav a:focus-visible, .signOut:focus-visible {
-  outline: 2px solid var(--ui-zinc-300);
+  outline: 2px solid var(--ui-brand-300);
   outline-offset: 3px;
 }
 
@@ -52,8 +52,8 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--ui-zinc-300);
-  color: var(--ui-zinc-800);
+  background: var(--ui-brand-300);
+  color: var(--ui-brand-800);
   font-size: .81rem;
   font-weight: 750;
 }

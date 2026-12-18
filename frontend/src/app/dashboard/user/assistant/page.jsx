@@ -83,7 +83,7 @@ export default function LegalAssistantPage() {
             {current?.messages.map((entry) => <article className={`${styles.card} mt-3`} key={entry.id}>
               <h3 className="break-words">{entry.question}</h3>
               {entry.answer.excerpts.map((source, index) => <div key={index}>
-                <blockquote className="break-words border-l-2 border-zinc-200 pl-3">{source.quote}</blockquote>
+                <blockquote className="break-words border-l-2 border-brand-200 pl-3">{source.quote}</blockquote>
                 <a className="underline" href={source.url} target="_blank" rel="noreferrer">{source.title}</a>
                 <small className="block">Reviewed {source.reviewedAt.slice(0, 10)}</small>
               </div>)}
