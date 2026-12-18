@@ -7,16 +7,12 @@ export function AuthScreen({ title, description, children }) {
   return (
     <main className={styles.screen}>
       <div className={styles.frame}>
-        <aside className={styles.brandPanel}>
-          <Link href="/login" className={styles.wordmark}>
-            <Scale size={23} aria-hidden="true" />
-            CaseRoute
+        <div className={styles.brandPanel}>
+          <Link href="/login" className={styles.wordmark} aria-label="CaseRoute home">
+            <span className={styles.brandIcon}><Scale size={25} strokeWidth={1.7} aria-hidden="true" /></span>
+            <span>Case<span className={styles.brandAccent}>Route</span></span>
           </Link>
-          <div className={styles.brandCopy}>
-            <p>Your legal workspace</p>
-            <p>Manage cases, exchange documents, and stay in touch with your lawyer.</p>
-          </div>
-        </aside>
+        </div>
         <section className={styles.formPanel} aria-labelledby="auth-title">
           <header>
             <h1 id="auth-title">{title}</h1>
