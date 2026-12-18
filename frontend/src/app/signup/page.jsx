@@ -21,7 +21,8 @@ export default function Signup() {
     const name = form.get("name").trim();
     const password = form.get("password");
 
-    if (!name) return setError("Enter your full name.");
+    if (name.length < 2 || !/\p{L}/u.test(name) || /[\p{Cc}\p{Cf}<>]/u.test(name)) return setError("Enter your full name.");
+    if (!password.trim()) return setError("Choose a password containing more than spaces.");
     if (new TextEncoder().encode(password).length > 72) return setError("Use a password of at most 72 bytes.");
     if (password !== form.get("confirmPassword")) return setError("Passwords do not match.");
 
@@ -50,6 +51,10 @@ export default function Signup() {
   return (
     <AuthScreen title="Create account" description="Choose how you’ll use CaseRoute.">
       <form className={styles.form} onSubmit={handleSubmit}>
+        <AuthField label="Full name" name="name" autoComplete="name" />
+        <AuthField label="Email address" name="email" type="email" autoComplete="email" />
+        <AuthField label="Password" name="password" type="password" autoComplete="new-password" minLength={8} placeholder="Create a secure password" />
+        <AuthField label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} />
         <label className={styles.field}>
           <span>Account type</span>
           <select name="role" defaultValue="USER">
@@ -57,10 +62,6 @@ export default function Signup() {
             <option value="LAWYER">Lawyer</option>
           </select>
         </label>
-        <AuthField label="Full name" name="name" autoComplete="name" />
-        <AuthField label="Email address" name="email" type="email" autoComplete="email" />
-        <AuthField label="Password" name="password" type="password" autoComplete="new-password" minLength={8} />
-        <AuthField label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} />
         {error && <p role="alert" className={styles.error}>{error}</p>}
         <AuthSubmit busy={loading}>{loading ? "Creating account…" : "Create account"}</AuthSubmit>
       </form>

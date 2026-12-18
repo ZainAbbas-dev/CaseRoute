@@ -54,11 +54,11 @@ export default function NewCasePage() {
           <form className={styles.form} onSubmit={submit}>
             <div hidden={!!review}>
               <fieldset className={styles.form} disabled={!!review || busy}>
-                <label className={styles.field}>Case title <input name="title" required maxLength={160} placeholder="e.g., Property Dispute with Landlord" /></label>
-                <label className={styles.field}>Case description <textarea name="description" required maxLength={10000} rows={5} /></label>
+                <label className={styles.field}>Case title <input name="title" required maxLength={160} placeholder="Enter a concise title for your legal matter" /></label>
+                <label className={styles.field}>Case description <textarea name="description" placeholder="Describe what happened, who is involved, and the outcome you seek" required maxLength={10000} rows={5} /></label>
                 <div className={styles.grid}>
-                  <label className={styles.field}>City or location <input name="location" required maxLength={100} /></label>
-                  <label className={styles.field}>Jurisdiction <input name="jurisdiction" required maxLength={100} /></label>
+                  <label className={styles.field}>City or location <input name="location" placeholder="Enter the city or location" required maxLength={100} /></label>
+                  <label className={styles.field}>Jurisdiction <input name="jurisdiction" placeholder="Enter the relevant court or jurisdiction" required maxLength={100} /></label>
                 </div>
                 <label className={styles.field}>Opposing parties or related entities <textarea name="opposingParties" maxLength={4500} rows={2} /><small>Separate names with commas or line breaks.</small></label>
                 <label className={styles.field}>Important date or deadline <input name="importantDate" type="date" /></label>

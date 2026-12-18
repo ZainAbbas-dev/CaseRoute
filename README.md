@@ -151,7 +151,7 @@ recovery support Brevo and Resend. For Brevo, set `AUTH_EMAIL_PROVIDER=brevo`,
 On CaseRoute's production Render service, Brevo and the live frontend origin
 are the defaults. Other environments default to Resend, which uses
 `RESEND_API_KEY` and `RESEND_FROM_EMAIL` from a verified sender domain.
-Configure test email capture separately when running automated checks.
+The local environment example explicitly selects Brevo. Set its API key and verified sender in secure environment settings; never commit credentials. Configure test email capture separately when running automated checks.
 
 On a new database, run these commands in `backend`:
 
@@ -321,8 +321,14 @@ documents, case records, and case messages are kept out of that request.
 Run `npm test` in `backend`. Set `ASSISTANT_TEST_DATABASE_URL` to a dedicated,
 migrated test database to include the HTTP integration test. The test starts
 a local OpenAI-compatible fixture and creates synthetic accounts. Its cleanup
-targets only those fixtures. The frontend checks are `npm run lint` and
-`npm run build`. The GitHub verification workflow provisions a separate test
+targets only those fixtures. The frontend checks are `npm test`, `npm run lint` and
+`npm run build`. The backend suite also includes authentication/Brevo contract tests,
+case workflow validation and PostgreSQL-backed lifecycle/chat/call-signaling checks.
+Set `ASSISTANT_TEST_DATABASE_URL` to a dedicated migrated database for all database
+integration tests; without it, those tests are explicitly skipped. Tests use ports
+5101 and 5102 for temporary API servers. Audio tests cover signaling, not real microphone
+or TURN connectivity. Live Brevo delivery and S3/ClamAV uploads require separate
+credentialed service checks before deployment. The GitHub verification workflow provisions a separate test
 database and runs these checks.
 
 For an existing Render service connected to GitHub, use branch `main`, root

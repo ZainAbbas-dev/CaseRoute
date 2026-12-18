@@ -1,7 +1,7 @@
 .header {
-  color: #f4fbf8;
-  background: #083d36;
-  border-bottom: 1px solid #28635a;
+  color: #faf7f0;
+  background: #212224;
+  border-bottom: 1px solid #424449;
 }
 
 .bar {
@@ -25,7 +25,7 @@
   letter-spacing: -.04em;
 }
 
-.brand svg { color: #bde7d6; }
+.brand svg { color: #d0d1d4; }
 .nav, .account { display: flex; align-items: center; gap: 8px; }
 .nav a, .signOut {
   display: inline-flex;
@@ -39,9 +39,9 @@
   white-space: nowrap;
 }
 
-.nav a[aria-current], .nav a:hover, .signOut:hover { background: #28635a; }
+.nav a[aria-current], .nav a:hover, .signOut:hover { background: #424449; }
 .brand:focus-visible, .nav a:focus-visible, .signOut:focus-visible {
-  outline: 2px solid #bde7d6;
+  outline: 2px solid #d0d1d4;
   outline-offset: 3px;
 }
 
@@ -52,8 +52,8 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #bde7d6;
-  color: #16483f;
+  background: #d0d1d4;
+  color: #2d2e31;
   font-size: .81rem;
   font-weight: 750;
 }

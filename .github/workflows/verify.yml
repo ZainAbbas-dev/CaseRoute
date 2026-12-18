@@ -47,5 +47,6 @@ jobs:
           NEXT_PUBLIC_API_URL: http://localhost:5000
         run: |
           npm ci
+          npm test
           npm run lint
           npm run build

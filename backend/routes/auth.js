@@ -5,6 +5,7 @@ const { createSession, digest } = require('../services/session');
 const { requireSession } = require('../middleware/auth');
 const { authMailConfig, sendAuthMail } = require('../services/auth-mail');
 const crypto = require('crypto');
+const { normalizeEmail, validEmail, validName, validPassword } = require('../services/validation');
 
 const router = express.Router();
 
@@ -15,12 +16,11 @@ const accountFields = {
 
 // REGISTER ROUTE
 router.post('/register', async (req, res) => {
-  const { name, email, password, role } = req.body ?? {};
-  if (typeof name !== 'string' || !name.trim() || name.length > 120 ||
-      typeof email !== 'string' || email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
-      typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) {
-    return res.status(400).json({ error: 'Enter a name, email, and a password of at least eight characters and at most 72 bytes.' });
-  }
+  const { name, password, role } = req.body ?? {};
+  const email = normalizeEmail(req.body?.email);
+  if (!validName(name)) return res.status(400).json({ error: 'Enter your full name using 2–120 characters.' });
+  if (!validEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+  if (!validPassword(password)) return res.status(400).json({ error: 'Use a password of at least eight characters and at most 72 bytes.' });
 
   try {
     const normalizedRole = role || 'USER';
@@ -61,7 +61,11 @@ router.post('/register', async (req, res) => {
 
 // LOGIN ROUTE
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  const email = normalizeEmail(req.body?.email);
+  const password = req.body?.password;
+  if (!validEmail(email) || typeof password !== 'string' || !password || Buffer.byteLength(password) > 72) {
+    return res.status(400).json({ error: 'Enter a valid email address and password.' });
+  }
 
   try {
     const account = await prisma.user.findUnique({
@@ -69,7 +73,7 @@ router.post('/login', async (req, res) => {
       select: { ...accountFields, password: true },
     });
 
-    if (!account) return res.status(404).json({ error: "User not found" });
+    if (!account) return res.status(401).json({ error: "Invalid credentials" });
 
     const { password: passwordHash, ...user } = account;
     const isMatch = await bcrypt.compare(password, passwordHash);
@@ -89,9 +93,9 @@ router.post('/login', async (req, res) => {
 
 // FORGOT PASSWORD ROUTE (API APPROACH)
 router.post('/forgot-password', async (req, res) => {
-  const { email } = req.body;
-  if (typeof email !== 'string' || !email.trim()) {
-    return res.status(400).json({ error: "Enter your account email address." });
+  const email = normalizeEmail(req.body?.email);
+  if (!validEmail(email)) {
+    return res.status(400).json({ error: "Enter a valid account email address." });
   }
 
   const mail = authMailConfig();
@@ -123,6 +127,7 @@ router.post('/forgot-password', async (req, res) => {
       await sendAuthMail(mail, {
         to: user.email,
         subject: "Password Reset Request - CaseRoute",
+        text: `Reset your CaseRoute password:\n${resetLink.href}\n\nThis link expires in one hour. If you did not request this, ignore this email.`,
         html: `
         <div style="font-family: Arial, sans-serif; text-align: center; padding: 20px;">
           <h2>CaseRoute Password Reset</h2>
@@ -151,10 +156,10 @@ router.post('/forgot-password', async (req, res) => {
 
 // RESET PASSWORD ROUTE
 router.post('/reset-password', async (req, res) => {
-  const { token, newPassword } = req.body;
+  const { token, newPassword } = req.body ?? {};
 
   if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token) ||
-      typeof newPassword !== 'string' || newPassword.length < 8 || Buffer.byteLength(newPassword) > 72) {
+      !validPassword(newPassword)) {
     return res.status(400).json({ error: "Use a valid reset link and a password between 8 characters and 72 bytes." });
   }
 
@@ -197,7 +202,7 @@ router.get('/session', requireSession, async (req, res, next) => {
 
 router.patch('/account', requireSession, async (req, res, next) => {
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-  if (!name || name.length > 120) return res.status(400).json({ error: 'Enter a name of 1–120 characters.' });
+  if (!validName(name)) return res.status(400).json({ error: 'Enter your full name using 2–120 characters.' });
   try {
     const user = await prisma.user.update({
       where: { id: req.user.id }, data: { name }, select: accountFields,

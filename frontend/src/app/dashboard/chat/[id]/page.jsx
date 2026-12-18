@@ -177,8 +177,8 @@ function Conversation({ id }) {
             </form>
             {older && items.length > 0 && <button className={`${styles.secondary} mt-3`} type="button" onClick={() => loadPage(false)}>Load older messages</button>}
             {items.length ? (
-              <ol className="mt-3 max-h-[55vh] overflow-y-auto" aria-label="Message history">{items.map((entry) => (
-                <li className={styles.row} key={entry.id}>
+              <ol className={`${styles.chatHistory} mt-3 max-h-[55vh] overflow-y-auto`} aria-label="Message history">{items.map((entry) => (
+                <li className={styles.chatMessage} data-own={entry.senderId === user.id} key={entry.id}>
                   <div><strong>{entry.senderId === user.id ? "You" : entry.sender.name}</strong><p className="whitespace-pre-wrap">{entry.text}</p>
                     {entry.attachment && !entry.attachment.deletedAt && entry.attachment.storageState === "AVAILABLE" && (
                       <button className={styles.secondary} type="button" onClick={() => downloadDocument(entry.attachment.id).catch(() => setError("This attachment is unavailable."))}>

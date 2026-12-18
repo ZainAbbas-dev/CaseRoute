@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowUpRight, Building2, Check, MessageSquare } from "lucide-react";
+import { ArrowUpRight, Check, MessageSquare } from "lucide-react";
 import axios from "axios";
 import useAuthStore from "../../../../../store/useAuthStore";
 import { apiBase, authHeaders } from "../../../../../lib/api";
@@ -91,7 +91,8 @@ export default function CaseDetailsPage() {
         <div className={styles.crumb}><Link href={isLawyer ? "/dashboard/lawyer" : "/dashboard/user"}>My cases</Link><span aria-hidden="true"> / </span>Case {id}</div>
         {loadError ? <p role="alert">{loadError}</p> : !detail ? <p role="status">Loading case…</p> : (
           <div className={styles.layout}>
-            <aside className={styles.panel}>
+            <section className={styles.panel} aria-label="Case stages"><CaseStages status={detail.status} /></section>
+            <section className={styles.panel}>
               <p className={styles.reference}>Case {id}</p>
               <h1>{detail.title}</h1>
               <dl className={styles.facts}>
@@ -99,15 +100,12 @@ export default function CaseDetailsPage() {
                 {detail.category && <div><dt>Matter type</dt><dd>{detail.category}</dd></div>}
                 {detail.urgency && <div><dt>Priority</dt><dd>{detail.urgency.toLowerCase()}</dd></div>}
               </dl>
-              <h2>Case stages</h2>
-              <CaseStages status={detail.status} />
-            </aside>
+              <p className="leading-7">{detail.description}</p>
+            </section>
             <div className={styles.content}>
               <section className={styles.hero}>
-                <Building2 className={styles.art} size={250} strokeWidth={0.65} aria-hidden="true" />
                 <span className={styles.badge}>{resolved ? "Case archive" : "Next action"}</span>
                 <h2>{resolved ? "Review your case archive" : lawyer ? "Contact your lawyer" : "Prepare your case documents"}</h2>
-                <p>{detail.description}</p>
                 {lawyer && !resolved ? (
                   <Link className={styles.action} href={chatUrl}>Open messages <ArrowUpRight size={17} /></Link>
                 ) : !resolved && <a className={styles.action} href="#case-documents">Go to documents <ArrowUpRight size={17} /></a>}

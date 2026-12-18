@@ -1,7 +1,8 @@
 import { create } from 'zustand';
+import { readStoredUser } from '../lib/session.mjs';
 
 const useAuthStore = create((set) => ({
-  user: typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('user')) : null,
+  user: typeof window !== 'undefined' ? readStoredUser(localStorage) : null,
   
   login: (userData, token) => {
     localStorage.setItem('token', token);

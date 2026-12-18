@@ -102,7 +102,7 @@ export default function LawyerProfileEditor() {
   return (
     <>
       <WorkspaceHeader />
-      <main className={styles.desk}>
+      <main className={`${styles.desk} ${styles.profile}`}>
         <div className={styles.hero}>
           <div><h1>Professional Profile</h1><p>Update your practice details and submit your bar ID for review.</p></div>
           <Link className={styles.heroLink} href="/dashboard/lawyer">Back to dashboard</Link>
@@ -117,19 +117,19 @@ export default function LawyerProfileEditor() {
               <form className={styles.form} onSubmit={saveProfile}>
                 <div className={styles.grid}>
                   <label className={styles.field}>Legal specialization
-                    <input required maxLength={100} value={profile.specialization} onChange={(event) => setProfile({ ...profile, specialization: event.target.value })} />
+                    <input required maxLength={100} placeholder="Enter your legal specialization" value={profile.specialization} onChange={(event) => setProfile({ ...profile, specialization: event.target.value })} />
                   </label>
                   <label className={styles.field}>Years of experience
                     <input type="number" min={0} max={80} required value={profile.experience} onChange={(event) => setProfile({ ...profile, experience: event.target.value })} />
                   </label>
                   <label className={styles.field}>City
-                    <input required maxLength={100} value={profile.location} onChange={(event) => setProfile({ ...profile, location: event.target.value })} />
+                    <input required maxLength={100} placeholder="Enter your city of practice" value={profile.location} onChange={(event) => setProfile({ ...profile, location: event.target.value })} />
                   </label>
                 </div>
                 <div className={styles.grid}>
                   {Object.entries({ qualifications: "Professional qualifications", licenseNumber: "Bar registration or license number", jurisdiction: "Jurisdiction" }).map(([key, label]) => (
                     <label key={key} className={styles.field}>{label}
-                      <input maxLength={key === "qualifications" ? 400 : 100} value={profile[key]} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} />
+                      <input placeholder={`Enter your ${label.toLowerCase()}`} maxLength={key === "qualifications" ? 400 : 100} value={profile[key]} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} />
                     </label>
                   ))}
                 </div>

@@ -7,6 +7,7 @@ class WorkflowError extends Error {
 const fail = (status, message) => { throw new WorkflowError(status, message); };
 
 function id(value) {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^[1-9]\d*$/.test(value))) fail(400, 'Invalid record ID.');
   const result = Number(value);
   if (!Number.isInteger(result) || result <= 0 || result > 2147483647) fail(400, 'Invalid record ID.');
   return result;
@@ -21,7 +22,7 @@ function text(value, max, required = false) {
 function date(value) {
   if (!value) return null;
   const result = typeof value === 'string' ? new Date(value) : new Date(NaN);
-  if (Number.isNaN(result.getTime())) fail(400, 'Enter a valid date.');
+  if (Number.isNaN(result.getTime()) || (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && result.toISOString().slice(0, 10) !== value)) fail(400, 'Enter a valid date.');
   return result;
 }
 

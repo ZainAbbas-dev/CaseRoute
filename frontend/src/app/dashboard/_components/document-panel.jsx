@@ -121,7 +121,7 @@ export default function DocumentPanel({ caseId, userId, readOnly }) {
       {history && (history.length ? <ul>{history.map((entry) => <li key={entry.id} className={styles.row}>
         <div><strong>{entry.fileName}</strong><p>{name(entry.action)}</p></div><time>{new Date(entry.createdAt).toLocaleString()}</time>
       </li>)}</ul> : <p>No document activity yet.</p>)}
-      {preview && <div className="mt-4 rounded-lg border border-teal-200 p-3">
+      {preview && <div className="mt-4 rounded-lg border border-stone-200 p-3">
         <div className={styles.headerRow}><h3>{preview.fileName}</h3><button className={styles.secondary} type="button" onClick={() => setPreview(null)}>Close preview</button></div>
         <iframe className="h-96 w-full" src={preview.url} title={preview.fileName} sandbox="" referrerPolicy="no-referrer" />
         <a href={preview.url} target="_blank" rel="noreferrer" className={styles.secondary}>Open preview in new tab</a>
