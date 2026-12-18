@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import axios from "axios";
+import { authClient, authFailureMessage } from "../../lib/auth-request.mjs";
 import { apiBase } from "../../lib/api";
 import { AuthField, AuthScreen, AuthSubmit } from "../_auth/appearance";
 import styles from "../_auth/auth.module.css";
@@ -24,10 +24,10 @@ function ResetPasswordForm() {
     setError("");
     setLoading(true);
     try {
-      await axios.post(`${apiBase}/api/auth/reset-password`, { token, newPassword });
+      await authClient.post(`${apiBase}/api/auth/reset-password`, { token, newPassword });
       setSuccess(true);
     } catch (error) {
-      setError(error.response?.data?.error || "Could not reset your password. Please try again.");
+      setError(authFailureMessage(error, "Could not reset your password. Please try again."));
     } finally {
       setLoading(false);
     }

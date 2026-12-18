@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import axios from "axios";
+import { authClient, authFailureMessage } from "../../lib/auth-request.mjs";
 import { apiBase, authHeaders } from "../../lib/api";
 import { AuthScreen, AuthSubmit } from "../_auth/appearance";
 import styles from "../_auth/auth.module.css";
@@ -19,11 +19,11 @@ function Verification() {
     setBusy(true);
     setError("");
     try {
-      if (token) await axios.post(`${apiBase}/api/auth/verification/confirm`, { token });
-      else await axios.post(`${apiBase}/api/auth/verification/send`, null, { headers: authHeaders() });
+      if (token) await authClient.post(`${apiBase}/api/auth/verification/confirm`, { token });
+      else await authClient.post(`${apiBase}/api/auth/verification/send`, null, { headers: authHeaders() });
       setMessage(token ? "Email verified. Continue to your workspace." : "Check your inbox for the verification link.");
     } catch (error) {
-      setError(error.response?.data?.error || "Verification is unavailable. Try again.");
+      setError(authFailureMessage(error, "Verification is unavailable. Try again."));
     } finally {
       setBusy(false);
     }

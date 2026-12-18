@@ -44,3 +44,11 @@ Current-instance results: 32 backend tests and four frontend tests passed, with 
 - Production website/API HTTP checks are blocked by the cloud network policy. The production hosts have been added to the environment draft; applying that change is required for direct live smoke tests.
 
 Reusable install/start instructions, Brevo requirements, and Prisma/Brevo network destinations were saved in the cloud environment draft. Review/save those settings and publish the environment to use them in new tasks. Draft persistence does not apply or publish runtime settings. Deployment is triggered by pushing the verified changes to the connected GitHub main branch; live external-service verification remains subject to the prerequisites above.
+
+## Authentication transport follow-up
+
+The live public login, signup, forgot-password and reset-password pages rendered at desktop and mobile widths. A browser login attempt from the cloud machine failed at the API request boundary. Direct authentication requests returned HTTP 429 / a Cloudflare challenge without API CORS headers. This is observed from this machine; it does not establish that every visitor receives the same response. No challenge was bypassed.
+
+Authentication requests now have a 20-second timeout and are never retried automatically. Rate-limited HTML responses, network failures and timeouts produce useful messages and release the submit button. Seven frontend tests pass, including real stalled HTTP request handling; a browser regression check reproduces a rate-limited response and verifies recovery. These changes do not remove the hosting challenge or Brevo IP policy.
+
+The published cloud settings make the production website and readiness endpoint reachable (HTTP 200), and sender/origin variables are now present. Cloud settings do not change the Render service's environment variables. Brevo still requires an account security change to permit changing server egress IPs. Further rejected Brevo probes have been stopped to avoid more authorization alerts. The user explicitly requested allowing all server IPs; that account change has not been performed because the shared-browser controller fails before opening an account page and no Brevo account-management capability is connected.

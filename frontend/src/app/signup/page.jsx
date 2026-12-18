@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import axios from "axios";
+import { authClient, authFailureMessage } from "../../lib/auth-request.mjs";
 import { apiBase } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
 import { AuthField, AuthScreen, AuthSubmit } from "../_auth/appearance";
@@ -29,7 +29,7 @@ export default function Signup() {
     setError("");
     setLoading(true);
     try {
-      const { data } = await axios.post(`${apiBase}/api/auth/register`, {
+      const { data } = await authClient.post(`${apiBase}/api/auth/register`, {
         name,
         email: form.get("email").trim(),
         password,
@@ -42,7 +42,7 @@ export default function Signup() {
       }
       router.replace(data.user.role === "LAWYER" ? "/dashboard/lawyer" : "/dashboard/user");
     } catch (error) {
-      setError(error.response?.data?.error || "Could not create the account. Please try again.");
+      setError(authFailureMessage(error, "Could not create the account. Please try again."));
     } finally {
       setLoading(false);
     }

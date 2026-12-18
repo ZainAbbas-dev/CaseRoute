@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import axios from "axios";
+import { authClient, authFailureMessage } from "../../lib/auth-request.mjs";
 import { apiBase } from "../../lib/api";
 import useAuthStore from "../../store/useAuthStore";
 import { AuthField, AuthScreen, AuthSubmit } from "./appearance";
@@ -21,7 +21,7 @@ export default function SignIn() {
     setError("");
     setLoading(true);
     try {
-      const { data } = await axios.post(`${apiBase}/api/auth/login`, {
+      const { data } = await authClient.post(`${apiBase}/api/auth/login`, {
         email: form.get("email").trim(),
         password: form.get("password"),
       });
@@ -33,7 +33,7 @@ export default function SignIn() {
       const destinations = { ADMIN: "/dashboard/admin", LAWYER: "/dashboard/lawyer" };
       router.push(destinations[data.user.role] || "/dashboard/user");
     } catch (error) {
-      setError(error.response?.data?.error || "Could not sign in. Please try again.");
+      setError(authFailureMessage(error, "Could not sign in. Please try again."));
     } finally {
       setLoading(false);
     }

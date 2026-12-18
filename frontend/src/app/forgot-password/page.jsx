@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import axios from "axios";
+import { authClient, authFailureMessage } from "../../lib/auth-request.mjs";
 import { apiBase } from "../../lib/api";
 import { AuthField, AuthScreen, AuthSubmit } from "../_auth/appearance";
 import styles from "../_auth/auth.module.css";
@@ -18,10 +18,10 @@ export default function ForgotPasswordPage() {
     setError("");
     setLoading(true);
     try {
-      await axios.post(`${apiBase}/api/auth/forgot-password`, { email });
+      await authClient.post(`${apiBase}/api/auth/forgot-password`, { email });
       setSubmittedEmail(email);
     } catch (error) {
-      setError(error.response?.data?.error || "Could not request a reset link. Please try again.");
+      setError(authFailureMessage(error, "Could not request a reset link. Please try again."));
     } finally {
       setLoading(false);
     }
