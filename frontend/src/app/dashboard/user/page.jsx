@@ -56,13 +56,13 @@ export default function UserDashboard() {
           <Link className={styles.button} href="/dashboard/user/new-case">+ New Case</Link>
         </div>
         {loadError ? <p role="alert" className={`${styles.notice} ${styles.error}`}>{loadError}</p> : isLoading ? (
-          <p className="text-gray-500">Loading your cases...</p>
+          <p className="text-zinc-500">Loading your cases...</p>
         ) : cases.length === 0 ? (
-          <div className="bg-white p-10 rounded-xl shadow-sm border border-gray-100 text-center">
-            <h2 className="text-xl font-semibold text-gray-800 mb-2">
+          <div className="bg-white p-10 rounded-xl shadow-sm border border-zinc-100 text-center">
+            <h2 className="text-xl font-semibold text-zinc-800 mb-2">
               No Active Cases
             </h2>
-            <p className="text-gray-500">
+            <p className="text-zinc-500">
               You haven&apos;t submitted any legal complaints yet.
             </p>
           </div>
@@ -71,20 +71,20 @@ export default function UserDashboard() {
             {cases.map((c) => (
               <div
                 key={c.id}
-                className="bg-white p-8 rounded-2xl shadow-sm border border-stone-200 flex flex-col gap-4"
+                className="bg-white p-8 rounded-2xl shadow-sm border border-zinc-200 flex flex-col gap-4"
               >
                 <div className="flex flex-wrap justify-between items-start gap-4">
                   <div className="min-w-0 flex-1 basis-48">
-                    <h3 className="text-lg font-bold text-slate-900 break-words">
+                    <h3 className="text-lg font-bold text-zinc-900 break-words">
                       {c.title}
                     </h3>
-                    <p className="text-sm text-slate-500 truncate max-w-xl">
+                    <p className="text-sm text-zinc-500 truncate max-w-xl">
                       {c.lawyer ? `Lawyer: ${c.lawyer.name}` : c.description}
                     </p>
                   </div>
 
                   <div className="flex flex-col items-end gap-2">
-                    <span className="px-3 py-1 bg-stone-100 text-stone-700 text-xs font-bold rounded-full">
+                    <span className="px-3 py-1 bg-zinc-100 text-zinc-700 text-xs font-bold rounded-full">
                       {c.status.replaceAll("_", " ").toLowerCase()}
                     </span>
                     
@@ -93,15 +93,15 @@ export default function UserDashboard() {
                 </div>
 
                 {/* Case Footer Actions */}
-                <div className="flex flex-wrap gap-4 justify-between items-center border-t border-gray-50 pt-4">
-                  <span className="text-xs text-gray-400">
+                <div className="flex flex-wrap gap-4 justify-between items-center border-t border-zinc-50 pt-4">
+                  <span className="text-xs text-zinc-400">
                     Created: {new Date(c.createdAt).toLocaleDateString()}
                   </span>
                   
                   <div className="flex flex-wrap items-center gap-4">
                     <button 
                       onClick={() => router.push(`/dashboard/user/case/${c.id}`)}
-                      className="text-sm text-stone-600 font-bold hover:underline"
+                      className="text-sm text-zinc-600 font-bold hover:underline"
                     >
                       View Case Details &rarr;
                     </button>
@@ -109,7 +109,7 @@ export default function UserDashboard() {
                     {c.lawyerId && !["CLOSED", "CANCELLED"].includes(c.status) && (
                       <button
                         onClick={() => router.push(`/dashboard/chat/${c.id}`)}
-                        className="bg-stone-900 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-stone-800 transition"
+                        className="bg-zinc-900 text-white px-4 py-2 rounded-lg text-xs font-bold hover:bg-zinc-800 transition"
                       >
                         Open Live Chat
                       </button>

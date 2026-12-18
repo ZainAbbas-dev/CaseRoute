@@ -1,8 +1,19 @@
 @import "tailwindcss";
 
 :root {
+  --ui-zinc-50: #fafafa;
+  --ui-zinc-100: #f4f4f5;
+  --ui-zinc-200: #e4e4e7;
+  --ui-zinc-300: #d4d4d8;
+  --ui-zinc-400: #a1a1aa;
+  --ui-zinc-500: #71717a;
+  --ui-zinc-600: #52525b;
+  --ui-zinc-700: #3f3f46;
+  --ui-zinc-800: #27272a;
+  --ui-zinc-900: #18181b;
+  --ui-zinc-950: #09090b;
   --background: #f0ebe0;
-  --foreground: #212225;
+  --foreground: var(--ui-zinc-800);
 }
 
 @theme inline {
