@@ -39,7 +39,8 @@
   white-space: nowrap;
 }
 
-.nav a[aria-current], .nav a:hover, .signOut:hover { background: var(--ui-brand-700); }
+.nav a[aria-current], .nav a:hover { background: var(--ui-brand-700); }
+.signOut:hover { background: #b91c1c; color: #fff; }
 .brand:focus-visible, .nav a:focus-visible, .signOut:focus-visible {
   outline: 2px solid var(--ui-brand-300);
   outline-offset: 3px;
