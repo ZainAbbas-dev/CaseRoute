@@ -56,3 +56,9 @@ The published cloud settings make the production website and readiness endpoint 
 ## Deployment-origin CORS regression
 
 The reported browser error used the immutable `case-route-2v8hkdiqa-iamzainabbass-gmailcoms-projects.vercel.app` origin. The backend previously accepted only the canonical frontend and configured `FRONTEND_URL`, so preflight for the supplied deployment link did not receive CORS headers. The shared HTTP/Socket.IO origin policy now also accepts HTTPS immutable CaseRoute deployment URLs scoped to the existing Vercel owner. It does not permit arbitrary Vercel origins, HTTP deployment origins, suffix lookalikes or other owners. The real HTTP preflight regression failed before this change and passed afterward. Use https://case-route.vercel.app as the canonical user link.
+
+## Lawyer approval and case assignment verification
+
+The PostgreSQL-backed lifecycle test now starts with an unapproved lawyer. It verifies that the lawyer is absent from recommendations before approval, appears in the admin verification queue after credentials are supplied, and can be approved only by an admin. It then exercises recommendations, client requests, rejection of acceptance before conflict clearance, assignment after acceptance, conversations visible to both participants, and outsider chat denial. It also checks admin reassignment and removal of the previous lawyer's case-message access. The full backend suite passed: 33 tests, zero skipped, against the separate local verification database.
+
+A read-only production check of the dedicated test lawyer found approval false, availability false, and missing Bar ID/license/qualifications/jurisdiction. Its email is verified. These fields explain why it is not eligible for recommendations. This verification did not approve the production lawyer, fabricate professional credentials, or assign production cases.
