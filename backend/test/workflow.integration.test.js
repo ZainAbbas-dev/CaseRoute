@@ -38,6 +38,10 @@ test('verified client, lawyer and administrator complete a case lifecycle throug
  const payload=await response.text();
  return {status:response.status,data:response.headers.get('content-type')?.includes('application/json') ? JSON.parse(payload) : payload};
  };
+ await db.lawyerProfile.update({where:{userId:lawyer.id},data:{barIdImageUrl:null,licenseNumber:'',qualifications:'',jurisdiction:''}});
+ const incompleteQueue=await call('/api/admin/verification-queue',admin);assert.ok(incompleteQueue.data.some(item=>item.id===lawyer.id),'Incomplete lawyers must remain visible for review');
+ assert.equal((await call('/api/admin/lawyer/'+lawyer.id+'/verify',admin,'PUT',{})).status,409);
+ await db.lawyerProfile.update({where:{userId:lawyer.id},data:{barIdImageUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jM1sAAAAASUVORK5CYII=',licenseNumber:'FIXTURE',qualifications:'Test qualification',jurisdiction:'Lahore'}});
  const fields={title:'Tenancy fixture',description:'Landlord tenancy dispute fixture',jurisdiction:'Lahore',location:'Lahore',opposingParties:[]};
  const assessment=await call('/api/workflow/assessment',client,'POST',fields);assert.equal(assessment.status,200);
  const created=await call('/api/workflow/cases',client,'POST',{...fields,confirm:true,category:assessment.data.category});

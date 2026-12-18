@@ -16,6 +16,12 @@ const resources = {
   accounts: ["/accounts", "User accounts"],
 };
 
+function missingVerificationFields(profile) {
+  return Object.entries({ barIdImageUrl: "Bar ID image", licenseNumber: "bar/license number", qualifications: "qualifications", jurisdiction: "jurisdiction" })
+    .filter(([key]) => typeof profile?.[key] !== "string" || !profile[key].trim())
+    .map(([, label]) => label);
+}
+
 export default function AdminDashboard() {
   const { user } = useAuthStore();
   const router = useRouter();
@@ -132,14 +138,16 @@ export default function AdminDashboard() {
           <section id="verification" className={styles.section} aria-labelledby="verification-title">
             <div className={styles.headerRow}>
               <h2 id="verification-title">Verification Queue</h2>
-              {records.queue && !errors.queue && <span className={styles.tag}>{records.queue.length} pending</span>}
+              {records.queue && !errors.queue && <span className={styles.tag}>{records.queue.length} unverified</span>}
             </div>
             {notice("queue")}
             {errors.queue ? loadError("queue") : !records.queue ? <p role="status">Loading verification queue…</p>
-              : records.queue.length === 0 ? <p>No lawyers are awaiting a decision.</p> : (
+              : records.queue.length === 0 ? <p>No unverified lawyers are awaiting review.</p> : (
                 <ul className={styles.grid}>
-                  {records.queue.map((lawyer) => (
-                    <li key={lawyer.id} className={styles.card}>
+                  {records.queue.map((lawyer) => {
+                    const missing = missingVerificationFields(lawyer.lawyerProfile);
+                    return (
+                    <li id={`lawyer-review-${lawyer.id}`} tabIndex={-1} key={lawyer.id} className={styles.card}>
                       <div>
                         <h3>{lawyer.name}</h3>
                         <p>{lawyer.email}</p>
@@ -153,15 +161,24 @@ export default function AdminDashboard() {
                       ) : <p>Bar ID image unavailable.</p>}
                       <form className={styles.form} onSubmit={(event) => {
                         event.preventDefault();
-                        const { reason, decision } = Object.fromEntries(new FormData(event.currentTarget));
+                        const reason = new FormData(event.currentTarget).get("reason");
+                        const decision = event.nativeEvent.submitter?.value || "verify";
+                        if (decision === "reject" && !reason.trim()) {
+                          setFeedback({ section: "queue", error: true, text: "Enter a review reason before rejecting." });
+                          return;
+                        }
                         reviewLawyer(lawyer.id, decision, reason);
                       }}>
-                        <label className={styles.field}>Decision <select name="decision"><option value="verify">Approve</option><option value="reject">Reject</option></select></label>
+                        {missing.length > 0 && <p id={`verification-missing-${lawyer.id}`} className={styles.notice}>Approval unavailable. The lawyer must add: {missing.join(", ")}.</p>}
                         <label className={styles.field}>Review reason <input name="reason" maxLength={2000} /><small>Required when rejecting.</small></label>
-                        <button className={styles.button} disabled={busy !== null}>Record decision</button>
+                        <div className={styles.actions}>
+                          <button type="submit" name="decision" value="verify" className={styles.button} disabled={busy !== null || missing.length > 0} aria-describedby={missing.length ? `verification-missing-${lawyer.id}` : undefined}>Approve lawyer</button>
+                          <button type="submit" name="decision" value="reject" className={styles.danger} disabled={busy !== null || !lawyer.lawyerProfile?.barIdImageUrl}>Reject</button>
+                        </div>
                       </form>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
           </section>
@@ -212,7 +229,8 @@ export default function AdminDashboard() {
                           <td><span className={`${styles.tag} ${lawyer.isBanned ? styles.warning : ""}`}>
                             {lawyer.isBanned ? "Banned" : lawyer.lawyerProfile?.suspendedAt ? "Suspended" : lawyer.isVerified ? "Administrator approved" : "Unverified"}
                           </span></td>
-                          <td>{!lawyer.isBanned && <button type="button" className={styles.secondary} disabled={busy !== null} onClick={() => issueStrike(lawyer)} aria-label={`Issue strike to ${lawyer.name}`}>Issue strike</button>}
+                          <td>{!lawyer.isVerified && !lawyer.isBanned && !lawyer.verificationRejectedAt && <a className={`${styles.secondary} mb-2`} href={`#lawyer-review-${lawyer.id}`}>Review verification</a>}
+                          {!lawyer.isBanned && <button type="button" className={styles.secondary} disabled={busy !== null} onClick={() => issueStrike(lawyer)} aria-label={`Issue strike to ${lawyer.name}`}>Issue strike</button>}
                           {lawyer.isVerified && !lawyer.isBanned && <details className="mt-2"><summary>Suspend profile</summary>
                             <form className={styles.form} onSubmit={(event) => {
                               event.preventDefault();

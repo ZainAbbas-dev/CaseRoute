@@ -7,7 +7,7 @@ const { availableActions } = require('../services/case-workflow');
 router.use(requireUser, requireAdmin);
 
 const lawyerFields = {
-  id: true, name: true, email: true, strikes: true, isVerified: true,
+  id: true, name: true, email: true, strikes: true, isVerified: true, verificationRejectedAt: true,
   lawyerProfile: { select: { specialization: true, rating: true, reviewCount: true, suspendedAt: true } },
 };
 
@@ -84,7 +84,6 @@ router.get('/verification-queue', async (req, res) => {
         isVerified: false,
         verificationRejectedAt: null,
         strikes: { lt: 3 },
-        lawyerProfile: { is: { barIdImageUrl: { not: null } } },
       },
       select: {
         ...lawyerFields,
