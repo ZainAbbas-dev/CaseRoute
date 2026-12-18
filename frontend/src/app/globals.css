@@ -41,3 +41,7 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, sans-serif;
 }
+
+.required-marker { color: #dc2626; font-weight: 700; }
+
+.required-marker::after { content: " *"; }

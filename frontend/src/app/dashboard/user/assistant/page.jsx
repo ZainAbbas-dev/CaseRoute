@@ -1,5 +1,7 @@
 "use client";
 
+import FieldLabel from "../../../../components/field-label";
+
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { apiBase, authHeaders } from "../../../../lib/api";
@@ -92,11 +94,11 @@ export default function LegalAssistantPage() {
             </article>)}
             {error && <p className={`${styles.notice} ${styles.error}`} role="alert">{error}</p>}
             <form className={`${styles.form} mt-4`} onSubmit={send}>
-              <label className={styles.field}>General question <textarea rows={4} maxLength={2000} value={question}
+              <label className={styles.field}><FieldLabel>General question</FieldLabel> <textarea rows={4} maxLength={2000} value={question}
                 onChange={(event) => setQuestion(event.target.value)} disabled={busy} required /></label>
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" checked={consent} required onChange={(event) => setConsent(event.target.checked)} />
-                I consent to send this question and recent questions from this assistant conversation to the configured AI provider.
+                <FieldLabel>I consent to send this question and recent questions from this assistant conversation to the configured AI provider.</FieldLabel>
               </label>
               <button className={styles.button} disabled={busy || !consent || !question.trim()}>{busy ? "Checking reviewed sources…" : "Ask assistant"}</button>
             </form>

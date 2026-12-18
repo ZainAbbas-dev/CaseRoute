@@ -1,5 +1,7 @@
 "use client";
 
+import FieldLabel from "../../../components/field-label";
+
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import axios from "axios";
@@ -93,10 +95,10 @@ export default function CaseProgress({ caseId, onChange, isLawyer }) {
                   data.opposingParties = data.opposingParties.split(/[,\n]/).map((part) => part.trim()).filter(Boolean);
                   send(`/cases/${caseId}/draft`, data, "put");
                 }}>
-                  <label className={styles.field}>Title <input name="title" required maxLength={160} defaultValue={record.title} /></label>
-                  <label className={styles.field}>Description <textarea name="description" required maxLength={10000} defaultValue={record.description} /></label>
-                  <label className={styles.field}>City or location <input name="location" required maxLength={100} defaultValue={record.location} /></label>
-                  <label className={styles.field}>Jurisdiction <input name="jurisdiction" required maxLength={100} defaultValue={record.jurisdiction} /></label>
+                  <label className={styles.field}><FieldLabel>Title</FieldLabel> <input name="title" required maxLength={160} defaultValue={record.title} /></label>
+                  <label className={styles.field}><FieldLabel>Description</FieldLabel> <textarea name="description" required maxLength={10000} defaultValue={record.description} /></label>
+                  <label className={styles.field}><FieldLabel>City or location</FieldLabel> <input name="location" required maxLength={100} defaultValue={record.location} /></label>
+                  <label className={styles.field}><FieldLabel>Jurisdiction</FieldLabel> <input name="jurisdiction" required maxLength={100} defaultValue={record.jurisdiction} /></label>
                   <label className={styles.field}>Opposing parties <textarea name="opposingParties" defaultValue={record.opposingParties.join(", ")} /></label>
                   <label className={styles.field}>Important date <input type="date" name="importantDate" defaultValue={record.importantDate?.slice(0, 10)} /></label>
                   <label className={styles.field}>Additional details <textarea name="details" maxLength={5000} defaultValue={record.details} /></label>
@@ -160,9 +162,9 @@ export default function CaseProgress({ caseId, onChange, isLawyer }) {
               </li>
             ))}</ul>
             {canWrite && <form className={`${styles.form} mt-4`} onSubmit={(event) => submitForm(event, `/cases/${caseId}/milestones`)}>
-              <label className={styles.field}>Type <select name="kind"><option value="MILESTONE">Milestone</option><option value="DEADLINE">Deadline</option><option value="HEARING">Court hearing</option></select></label>
-              <label className={styles.field}>Name <input name="title" required maxLength={160} /></label>
-              <label className={styles.field}>Date <input type="date" name="dueAt" required /></label>
+              <label className={styles.field}><FieldLabel>Type</FieldLabel> <select required name="kind"><option value="MILESTONE">Milestone</option><option value="DEADLINE">Deadline</option><option value="HEARING">Court hearing</option></select></label>
+              <label className={styles.field}><FieldLabel>Name</FieldLabel> <input name="title" required maxLength={160} /></label>
+              <label className={styles.field}><FieldLabel>Date</FieldLabel> <input type="date" name="dueAt" required /></label>
               <button className={styles.button} disabled={busy}>Add milestone</button>
             </form>}
           </section>
@@ -176,8 +178,8 @@ export default function CaseProgress({ caseId, onChange, isLawyer }) {
               </div><time dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time></li>
             ))}</ul> : <p>No updates have been posted.</p>}
             {canWrite && <form className={`${styles.form} mt-4`} onSubmit={(event) => submitForm(event, `/cases/${caseId}/updates`)}>
-              <label className={styles.field}>Visibility <select name="kind"><option value="PROGRESS">Client-visible update</option><option value="INTERNAL">Private lawyer note</option></select></label>
-              <label className={styles.field}>Update or note <textarea name="body" maxLength={5000} required /></label>
+              <label className={styles.field}><FieldLabel>Visibility</FieldLabel> <select required name="kind"><option value="PROGRESS">Client-visible update</option><option value="INTERNAL">Private lawyer note</option></select></label>
+              <label className={styles.field}><FieldLabel>Update or note</FieldLabel> <textarea name="body" maxLength={5000} required /></label>
               <button className={styles.button} disabled={busy}>Save update</button>
             </form>}
           </section>
@@ -192,18 +194,18 @@ function StateActions({ actions, assessment, busy }) {
   const active = actions.includes(selection) ? selection : actions[0];
   return (
     <>
-      <label className={styles.field}>Case action <select name="action" value={active} onChange={(event) => setSelection(event.target.value)}>
+      <label className={styles.field}><FieldLabel>Case action</FieldLabel> <select required name="action" value={active} onChange={(event) => setSelection(event.target.value)}>
         {actions.map((action) => <option value={action} key={action}>{actionLabels[action] || action}</option>)}
       </select></label>
       {active === "confirm" && (
         <>
           <p>Rule-based confidence: {statusLabel(assessment.confidence)} · Urgency: {statusLabel(assessment.urgency)}. This is a screening estimate, not legal advice.</p>
-          <label className={styles.field}>Case category <select name="category" defaultValue={assessment.category}>
+          <label className={styles.field}><FieldLabel>Case category</FieldLabel> <select required name="category" defaultValue={assessment.category}>
             {assessment.categories.map((name) => <option value={name} key={name}>{statusLabel(name)}</option>)}
           </select></label>
         </>
       )}
-      {reasonRequired.includes(active) && <label className={styles.field}>{active === "resolve" ? "Resolution summary" : "Reason"} <textarea name="reason" maxLength={2000} required /></label>}
+      {reasonRequired.includes(active) && <label className={styles.field}><FieldLabel>{active === "resolve" ? "Resolution summary" : "Reason"}</FieldLabel> <textarea name="reason" maxLength={2000} required /></label>}
       <button className={styles.button} disabled={busy}>{actionLabels[active] || "Save action"}</button>
     </>
   );

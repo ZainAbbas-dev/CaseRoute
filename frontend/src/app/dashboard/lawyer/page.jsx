@@ -1,5 +1,7 @@
 "use client";
 
+import FieldLabel from "../../../components/field-label";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import axios from "axios";
@@ -21,6 +23,7 @@ export default function LawyerDashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [screeningDecisions, setScreeningDecisions] = useState({});
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision((value) => value + 1);
 
@@ -110,10 +113,10 @@ export default function LawyerDashboard() {
                           event.preventDefault();
                           submit(request.id, "screen", Object.fromEntries(new FormData(event.currentTarget)));
                         }}>
-                          <label className={styles.field}>Screening decision
-                            <select name="result"><option value="CLEAR">Explicitly clear conflicts</option><option value="CONFLICT">Record unresolved conflict</option></select>
+                          <label className={styles.field}><FieldLabel>Screening decision</FieldLabel>
+                            <select required name="result" value={screeningDecisions[request.id] || "CLEAR"} onChange={(event) => setScreeningDecisions((previous) => ({ ...previous, [request.id]: event.target.value }))}><option value="CLEAR">Explicitly clear conflicts</option><option value="CONFLICT">Record unresolved conflict</option></select>
                           </label>
-                          <label className={styles.field}>Screening notes <textarea name="notes" maxLength={2000} /></label>
+                          <label className={styles.field}><FieldLabel required={request.screening.potentialMatch || screeningDecisions[request.id] === "CONFLICT"}>Screening notes</FieldLabel> <textarea required={request.screening.potentialMatch || screeningDecisions[request.id] === "CONFLICT"} name="notes" maxLength={2000} /></label>
                           <button className={styles.secondary} disabled={busy}>Save screening decision</button>
                         </form>
                       )}

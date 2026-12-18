@@ -1,3 +1,4 @@
+import FieldLabel from "../../components/field-label";
 import Link from "next/link";
 import { ArrowRight, Loader2, Scale } from "lucide-react";
 import { fieldError } from "../../lib/validation.mjs";
@@ -25,11 +26,11 @@ export function AuthScreen({ title, description, children }) {
   );
 }
 
-export function AuthField({ label, name, type = "text", ...props }) {
+export function AuthField({ label, name, type = "text", required = true, ...props }) {
   return (
     <label className={styles.field}>
-      <span>{label}</span>
-      <input name={name} type={type} required
+      <FieldLabel required={required}>{label}</FieldLabel>
+      <input name={name} type={type} required={required}
         placeholder={type === "email" ? "name@company.com" : type === "password" ? (name === "confirmPassword" ? "Re-enter your password" : "Enter your password") : "Enter your full name"}
         maxLength={type === "email" ? 254 : type === "password" ? undefined : 120}
         minLength={name === "name" ? 2 : undefined}

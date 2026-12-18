@@ -1,5 +1,7 @@
 "use client";
 
+import FieldLabel from "../../../../components/field-label";
+
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -192,8 +194,8 @@ function Conversation({ id }) {
             ) : <p className="mt-3">{matches ? "No matches." : "No messages yet."}</p>}
             {typing && <p role="status">The other participant is typing…</p>}
             {writable && <form className={`${styles.form} mt-4`} onSubmit={send}>
-              <label className={styles.field}>Message
-                <input value={draft} placeholder="Write your message…" maxLength={5000} readOnly={sending}
+              <label className={styles.field}><FieldLabel required={!attachmentId}>Message</FieldLabel>
+                <input required={!attachmentId} value={draft} placeholder="Write your message…" maxLength={5000} readOnly={sending}
                   onChange={(event) => {
                     setDraft(event.target.value);
                     requestId.current = null;

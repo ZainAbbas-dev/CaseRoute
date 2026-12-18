@@ -1,5 +1,7 @@
 "use client";
 
+import FieldLabel from "../../components/field-label";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -56,8 +58,8 @@ export default function Signup() {
         <AuthField label="Password" name="password" type="password" autoComplete="new-password" minLength={8} placeholder="Create a secure password" />
         <AuthField label="Confirm password" name="confirmPassword" type="password" autoComplete="new-password" minLength={8} />
         <label className={styles.field}>
-          <span>Account type</span>
-          <select name="role" defaultValue="USER">
+          <FieldLabel>Account type</FieldLabel>
+          <select required name="role" defaultValue="USER">
             <option value="USER">Client</option>
             <option value="LAWYER">Lawyer</option>
           </select>

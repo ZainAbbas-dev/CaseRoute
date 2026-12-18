@@ -1,5 +1,7 @@
 "use client";
 
+import FieldLabel from "../../../../components/field-label";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
@@ -54,11 +56,11 @@ export default function NewCasePage() {
           <form className={styles.form} onSubmit={submit}>
             <div hidden={!!review}>
               <fieldset className={styles.form} disabled={!!review || busy}>
-                <label className={styles.field}>Case title <input name="title" required maxLength={160} placeholder="Enter a concise title for your legal matter" /></label>
-                <label className={styles.field}>Case description <textarea name="description" placeholder="Describe what happened, who is involved, and the outcome you seek" required maxLength={10000} rows={5} /></label>
+                <label className={styles.field}><FieldLabel>Case title</FieldLabel> <input name="title" required maxLength={160} placeholder="Enter a concise title for your legal matter" /></label>
+                <label className={styles.field}><FieldLabel>Case description</FieldLabel> <textarea name="description" placeholder="Describe what happened, who is involved, and the outcome you seek" required maxLength={10000} rows={5} /></label>
                 <div className={styles.grid}>
-                  <label className={styles.field}>City or location <input name="location" placeholder="Enter the city or location" required maxLength={100} /></label>
-                  <label className={styles.field}>Jurisdiction <input name="jurisdiction" placeholder="Enter the relevant court or jurisdiction" required maxLength={100} /></label>
+                  <label className={styles.field}><FieldLabel>City or location</FieldLabel> <input name="location" placeholder="Enter the city or location" required maxLength={100} /></label>
+                  <label className={styles.field}><FieldLabel>Jurisdiction</FieldLabel> <input name="jurisdiction" placeholder="Enter the relevant court or jurisdiction" required maxLength={100} /></label>
                 </div>
                 <label className={styles.field}>Opposing parties or related entities <textarea name="opposingParties" maxLength={4500} rows={2} /><small>Separate names with commas or line breaks.</small></label>
                 <label className={styles.field}>Important date or deadline <input name="importantDate" type="date" /></label>
@@ -69,8 +71,8 @@ export default function NewCasePage() {
               <div className={styles.form}>
                 <h2>Review your assessment</h2>
                 <p>Rule-based confidence: {review.confidence.toLowerCase()} · Urgency: {review.urgency.toLowerCase()}. This is a screening estimate, not legal advice.</p>
-                <label className={styles.field}>Case category
-                  <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                <label className={styles.field}><FieldLabel>Case category</FieldLabel>
+                  <select required value={category} onChange={(event) => setCategory(event.target.value)}>
                     {review.categories.map((name) => <option key={name} value={name}>{name.toLowerCase()}</option>)}
                   </select>
                 </label>

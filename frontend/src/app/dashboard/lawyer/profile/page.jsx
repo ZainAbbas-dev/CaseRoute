@@ -1,5 +1,7 @@
 "use client";
 
+import FieldLabel from "../../../../components/field-label";
+
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -116,23 +118,21 @@ export default function LawyerProfileEditor() {
             ) : !profile ? <p role="status">Loading profile…</p> : (
               <form className={styles.form} onSubmit={saveProfile}>
                 <div className={styles.grid}>
-                  <label className={styles.field}>Legal specialization
-                    <input required maxLength={100} placeholder="Enter your legal specialization" value={profile.specialization} onChange={(event) => setProfile({ ...profile, specialization: event.target.value })} />
+                  <label className={styles.field}><FieldLabel>Legal specialization</FieldLabel> <input required maxLength={100} placeholder="Enter your legal specialization" value={profile.specialization} onChange={(event) => setProfile({ ...profile, specialization: event.target.value })} />
                   </label>
-                  <label className={styles.field}>Years of experience
-                    <input type="number" min={0} max={80} required value={profile.experience} onChange={(event) => setProfile({ ...profile, experience: event.target.value })} />
+                  <label className={styles.field}><FieldLabel>Years of experience</FieldLabel> <input type="number" min={0} max={80} required value={profile.experience} onChange={(event) => setProfile({ ...profile, experience: event.target.value })} />
                   </label>
-                  <label className={styles.field}>City
-                    <input required maxLength={100} placeholder="Enter your city of practice" value={profile.location} onChange={(event) => setProfile({ ...profile, location: event.target.value })} />
+                  <label className={styles.field}><FieldLabel>City</FieldLabel> <input required maxLength={100} placeholder="Enter your city of practice" value={profile.location} onChange={(event) => setProfile({ ...profile, location: event.target.value })} />
                   </label>
                 </div>
                 <div className={styles.grid}>
                   {Object.entries({ qualifications: "Professional qualifications", licenseNumber: "Bar registration or license number", jurisdiction: "Jurisdiction" }).map(([key, label]) => (
-                    <label key={key} className={styles.field}>{label}
+                    <label key={key} className={styles.field}><FieldLabel>{label}</FieldLabel>
                       <input placeholder={`Enter your ${label.toLowerCase()}`} maxLength={key === "qualifications" ? 400 : 100} value={profile[key]} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} />
                     </label>
                   ))}
                 </div>
+                <small>Qualifications, license number, jurisdiction and Bar ID are required for lawyer verification.</small>
                 <label className={styles.field}>Professional biography
                   <textarea rows={4} maxLength={2000} value={profile.biography} onChange={(event) => setProfile({ ...profile, biography: event.target.value })} />
                 </label>
@@ -148,7 +148,7 @@ export default function LawyerProfileEditor() {
                     {profile.profileImage && <Image unoptimized src={profile.profileImage} width={300} height={145} alt="Profile photo preview" />}
                   </div>
                   <div className={styles.card}>
-                    <label className={styles.field}>Bar ID image
+                    <label className={styles.field}><FieldLabel>Bar ID image</FieldLabel>
                       <input type="file" accept={formats.join(",")} disabled={reading || saving} onChange={(event) => readImage(event, setIdImage)} />
                     </label>
                     <small>Visible to administrators reviewing your verification.</small>

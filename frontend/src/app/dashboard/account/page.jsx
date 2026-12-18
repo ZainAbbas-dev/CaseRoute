@@ -1,5 +1,7 @@
 "use client";
 
+import FieldLabel from "../../../components/field-label";
+
 import { useState } from "react";
 import axios from "axios";
 import { apiBase, authHeaders } from "../../../lib/api";
@@ -35,7 +37,7 @@ export default function AccountSettings() {
         <div className={styles.hero}><h1>Account settings</h1></div>
         <section className={`${styles.section} mt-4 max-w-xl`} aria-label="Personal details">
           <form onSubmit={save} className={styles.form}>
-            <label className={styles.field}>Full name <input name="name" defaultValue={user?.name} required maxLength={120} /></label>
+            <label className={styles.field}><FieldLabel>Full name</FieldLabel> <input name="name" defaultValue={user?.name} required maxLength={120} /></label>
             <label className={styles.field}>Email address <input value={user?.email || ""} readOnly /></label>
             {message && <p role={message.error ? "alert" : "status"}>{message.text}</p>}
             <button type="submit" className={styles.button} disabled={busy}>{busy ? "Saving…" : "Save account details"}</button>

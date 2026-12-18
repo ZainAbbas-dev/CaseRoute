@@ -1,5 +1,7 @@
 "use client";
 
+import FieldLabel from "../../../components/field-label";
+
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { apiBase, authHeaders } from "../../../lib/api";
@@ -109,10 +111,10 @@ export default function DocumentPanel({ caseId, userId, readOnly }) {
         </li>)}</ul>
       )}
       {!readOnly && <form className={`${styles.form} mt-4`} onSubmit={upload}>
-        <label className={styles.field}>Upload documents <input type="file" name="files" accept=".pdf,.png,.jpg,.jpeg" multiple required />
+        <label className={styles.field}><FieldLabel>Upload documents</FieldLabel> <input type="file" name="files" accept=".pdf,.png,.jpg,.jpeg" multiple required />
           <small>Up to five PDF, PNG, or JPEG files, 10 MB each. New files remain private until scanning completes.</small>
         </label>
-        <label className={styles.field}>Category <select name="category" defaultValue="OTHER">{categories.map((item) => <option key={item} value={item}>{name(item)}</option>)}</select></label>
+        <label className={styles.field}><FieldLabel>Category</FieldLabel> <select required name="category" defaultValue="OTHER">{categories.map((item) => <option key={item} value={item}>{name(item)}</option>)}</select></label>
         <label className={styles.field}>Description <textarea name="description" maxLength={2000} rows={2} /></label>
         {progress !== null && <div role="status"><progress aria-label="Upload progress" value={progress} max={100} /> {progress === 100 ? "Storing and scanning…" : `${progress}% uploaded`}</div>}
         <button className={styles.button} disabled={busy}>Upload files</button>

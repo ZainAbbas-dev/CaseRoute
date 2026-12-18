@@ -1,5 +1,7 @@
 "use client";
 
+import FieldLabel from "../../../components/field-label";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -30,6 +32,7 @@ export default function AdminDashboard() {
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(null);
   const [feedback, setFeedback] = useState(null);
+  const [rejecting, setRejecting] = useState(null);
   const isAdmin = user?.role === "ADMIN";
 
   useEffect(() => {
@@ -170,10 +173,10 @@ export default function AdminDashboard() {
                         reviewLawyer(lawyer.id, decision, reason);
                       }}>
                         {missing.length > 0 && <p id={`verification-missing-${lawyer.id}`} className={styles.notice}>Approval unavailable. The lawyer must add: {missing.join(", ")}.</p>}
-                        <label className={styles.field}>Review reason <input name="reason" maxLength={2000} /><small>Required when rejecting.</small></label>
+                        <label className={styles.field}><FieldLabel required={rejecting === lawyer.id}>Review reason</FieldLabel> <input required={rejecting === lawyer.id} name="reason" maxLength={2000} /><small>Required when rejecting.</small></label>
                         <div className={styles.actions}>
-                          <button type="submit" name="decision" value="verify" className={styles.button} disabled={busy !== null || missing.length > 0} aria-describedby={missing.length ? `verification-missing-${lawyer.id}` : undefined}>Approve lawyer</button>
-                          <button type="submit" name="decision" value="reject" className={styles.danger} disabled={busy !== null || !lawyer.lawyerProfile?.barIdImageUrl}>Reject</button>
+                          <button type="submit" name="decision" value="verify" formNoValidate onClick={() => setRejecting(null)} className={styles.button} disabled={busy !== null || missing.length > 0} aria-describedby={missing.length ? `verification-missing-${lawyer.id}` : undefined}>Approve lawyer</button>
+                          <button type="submit" name="decision" value="reject" onClick={() => setRejecting(lawyer.id)} className={styles.danger} disabled={busy !== null || !lawyer.lawyerProfile?.barIdImageUrl}>Reject</button>
                         </div>
                       </form>
                     </li>
@@ -195,8 +198,8 @@ export default function AdminDashboard() {
                   const body = Object.fromEntries(new FormData(event.currentTarget));
                   runAction("oversight", `/cases/${item.id}/transition`, (previous) => previous, body, true);
                 }}>
-                  <label className={styles.field}>Action <select name="action">{item.actions.map((action) => <option key={action} value={action}>{action}</option>)}</select></label>
-                  <label className={styles.field}>Reason <input name="reason" required maxLength={2000} /></label>
+                  <label className={styles.field}><FieldLabel>Action</FieldLabel> <select required name="action">{item.actions.map((action) => <option key={action} value={action}>{action}</option>)}</select></label>
+                  <label className={styles.field}><FieldLabel>Reason</FieldLabel> <input name="reason" required maxLength={2000} /></label>
                   <button className={styles.secondary} disabled={busy !== null}>Apply</button>
                 </form>}
               </li>)}</ul>
@@ -236,7 +239,7 @@ export default function AdminDashboard() {
                               event.preventDefault();
                               reviewLawyer(lawyer.id, "suspend", new FormData(event.currentTarget).get("reason"));
                             }}>
-                              <label className={styles.field}>Suspension reason <input name="reason" required maxLength={2000} /></label>
+                              <label className={styles.field}><FieldLabel>Suspension reason</FieldLabel> <input name="reason" required maxLength={2000} /></label>
                               <button className={styles.danger} disabled={busy !== null}>Suspend</button>
                             </form>
                           </details>}
