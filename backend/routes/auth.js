@@ -133,7 +133,7 @@ router.post('/forgot-password', async (req, res) => {
           <h2>CaseRoute Password Reset</h2>
           <p>You requested to reset your password. Click the button below to set a new password:</p>
           <a href="${resetLink}" style="background-color: #063e49; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; display: inline-block; margin: 15px 0;">Reset Password</a>
-          <p style="color: #1093a6; font-size: 12px;">The link expires in 1 hour.</p>
+          <p style="color: #000; font-size: 12px;">The link expires in 1 hour.</p>
         </div>
       `,
       });

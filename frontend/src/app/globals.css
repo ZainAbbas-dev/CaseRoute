@@ -13,7 +13,7 @@
   --ui-brand-900: #063e49;
   --ui-brand-950: #032a33;
   --background: #f0ebe0;
-  --foreground: var(--ui-brand-800);
+  --foreground: #000;
 }
 
 @theme inline {

@@ -54,7 +54,7 @@
   height: 36px;
   border-radius: 50%;
   background: var(--ui-brand-300);
-  color: var(--ui-brand-800);
+  color: #000;
   font-size: .81rem;
   font-weight: 750;
 }

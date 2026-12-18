@@ -16,7 +16,7 @@ export default function Home() {
         <section className="rounded-2xl bg-[#075563] px-7 py-12 text-white md:px-14 md:py-20">
           <h1 className="max-w-xl text-3xl font-semibold tracking-tight md:text-5xl">A workspace for your legal case</h1>
           <p className="mt-5 max-w-lg text-[#f0ebe0]">Submit a case, keep your documents together, and communicate with your assigned lawyer as your case progresses.</p>
-          <Link className="mt-7 inline-block rounded-lg bg-[#f0ebe0] px-5 py-3 font-semibold text-[#075563]" href="/signup">Get started</Link>
+          <Link className="mt-7 inline-block rounded-lg bg-[#f0ebe0] px-5 py-3 font-semibold text-black" href="/signup">Get started</Link>
         </section>
       </main>
     </>
