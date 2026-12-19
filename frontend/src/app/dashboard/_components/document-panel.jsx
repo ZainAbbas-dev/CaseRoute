@@ -1,5 +1,7 @@
 "use client";
 
+import ContentPlaceholder from "../../../components/content-placeholder";
+
 import useCaseUpdates from "../../../lib/use-case-updates";
 
 import FieldLabel from "../../../components/field-label";
@@ -100,7 +102,7 @@ export default function DocumentPanel({ caseId, userId, readOnly }) {
         <button className={styles.secondary} type="button" onClick={() => setRevision((value) => value + 1)}>Refresh files</button>
       </div>
       {error && <p role="alert" className={`${styles.notice} ${styles.error}`}>{error}</p>}
-      {!files ? <p role="status">Loading documents…</p> : !files.length ? <p>No documents have been uploaded.</p> : (
+      {!files ? <ContentPlaceholder /> : !files.length ? <p>No documents have been uploaded.</p> : (
         <ul>{files.map((file) => <li className={styles.row} key={file.id}>
           <div><h3>{file.fileName}</h3>
             <p className="capitalize">{name(file.category)} · {name(file.storageState)}{file.sizeBytes ? ` · ${Math.ceil(file.sizeBytes / 1024)} KB` : ""}</p>

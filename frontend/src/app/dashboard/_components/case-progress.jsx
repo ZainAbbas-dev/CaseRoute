@@ -1,5 +1,7 @@
 "use client";
 
+import ContentPlaceholder from "../../../components/content-placeholder";
+
 import useCaseUpdates from "../../../lib/use-case-updates";
 
 import FieldLabel from "../../../components/field-label";
@@ -78,7 +80,7 @@ export default function CaseProgress({ caseId, onChange, isLawyer }) {
       {error && <div role="alert" className={`${styles.notice} ${styles.error}`}>{error}
         <button type="button" className={styles.secondary} onClick={() => { setError(""); setRevision((value) => value + 1); }}>Refresh</button>
       </div>}
-      {!model ? !error && <p role="status">Loading case progress…</p> : (
+      {!model ? !error && <ContentPlaceholder /> : (
         <>
           <section className={styles.section}>
             <h2>Case progress</h2>
@@ -135,7 +137,7 @@ export default function CaseProgress({ caseId, onChange, isLawyer }) {
                 <>
                   <h3 className="mt-4">Recommended lawyers</h3>
                   {open ? <p>One request is open. Cancel it or wait for a decision before choosing another lawyer.</p>
-                    : !matches ? <p role="status">Loading recommendations…</p>
+                    : !matches ? <ContentPlaceholder />
                       : matches.length === 0 ? <p>No eligible lawyers are available in this jurisdiction right now.</p> : (
                         <ul className={`${styles.grid} mt-3`}>{matches.map((match) => (
                           <li key={match.id} className={styles.card}>

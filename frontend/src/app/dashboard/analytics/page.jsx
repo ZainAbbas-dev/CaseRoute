@@ -1,5 +1,7 @@
 "use client";
 
+import ContentPlaceholder from "../../../components/content-placeholder";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import axios from "axios";
@@ -48,7 +50,7 @@ export default function AnalyticsPage() {
             {[30, 90, 365].map((value) => <option key={value} value={value}>Last {value} days</option>)}
           </select>
         </label>
-        {error ? <p role="alert" className={`${styles.notice} ${styles.error}`}>{error}</p> : !data ? <p role="status">Loading analytics…</p> : (
+        {error ? <p role="alert" className={`${styles.notice} ${styles.error}`}>{error}</p> : !data ? <ContentPlaceholder /> : (
           <>
             <dl className={styles.metrics}>{Object.entries(data.metrics).map(([key, value]) =>
               <div className={styles.metric} key={key}><dt className="capitalize">{label(key)}</dt><dd>{value ?? "—"}</dd></div>
@@ -63,17 +65,17 @@ export default function AnalyticsPage() {
             {data.tables.progress && <div className={styles.sections}>
               <section className={styles.section}><h2>Individual case progress</h2>
                 {data.tables.progress.length ? <ul>{data.tables.progress.map((item) => <li className={styles.row} key={item.id}>
-                  <Link className="underline" href={`${home}/case/${item.id}`}>{item.title}</Link><span className="capitalize">{label(item.status)}</span>
+                  <Link prefetch={true} className="underline" href={`${home}/case/${item.id}`}>{item.title}</Link><span className="capitalize">{label(item.status)}</span>
                 </li>)}</ul> : <p>No cases in this period.</p>}
               </section>
               <section className={styles.section}><h2>Upcoming hearings and deadlines</h2>
                 {data.tables.upcoming.length ? <ul>{data.tables.upcoming.map((item) => <li className={styles.row} key={item.id}>
-                  <Link className="underline" href={`${home}/case/${item.caseId}`}>{item.title}</Link><time>{item.dueAt.slice(0, 10)}</time>
+                  <Link prefetch={true} className="underline" href={`${home}/case/${item.caseId}`}>{item.title}</Link><time>{item.dueAt.slice(0, 10)}</time>
                 </li>)}</ul> : <p>No upcoming hearings or deadlines.</p>}
               </section>
               <section className={styles.section}><h2>Recent case activity</h2>
                 {data.tables.recent.length ? <ul>{data.tables.recent.map((item) => <li className={styles.row} key={item.id}>
-                  <Link className="underline" href={`${home}/case/${item.caseId}`}>Case {item.caseId} · {label(item.toStatus || "updated")}</Link>
+                  <Link prefetch={true} className="underline" href={`${home}/case/${item.caseId}`}>Case {item.caseId} · {label(item.toStatus || "updated")}</Link>
                   <time>{new Date(item.createdAt).toLocaleDateString()}</time>
                 </li>)}</ul> : <p>No recent transitions.</p>}
               </section>

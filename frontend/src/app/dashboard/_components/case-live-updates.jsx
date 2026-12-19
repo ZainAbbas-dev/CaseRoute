@@ -3,13 +3,17 @@
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
 import { apiBase } from "../../../lib/api";
+import { clearSnapshots } from "../../../lib/dashboard-snapshots.mjs";
 import { CASE_CHANGED } from "../../../lib/use-case-updates";
 
 export default function CaseLiveUpdates({ token }) {
   const [connected, setConnected] = useState(false);
   useEffect(() => {
     const socket = io(apiBase, { auth: { token } });
-    const refresh = detail => window.dispatchEvent(new CustomEvent(CASE_CHANGED, { detail }));
+    const refresh = detail => {
+      clearSnapshots();
+      window.dispatchEvent(new CustomEvent(CASE_CHANGED, { detail }));
+    };
     socket.on("connect", () => { setConnected(true); refresh(); });
     socket.on("disconnect", () => setConnected(false));
     socket.on("connect_error", () => setConnected(false));

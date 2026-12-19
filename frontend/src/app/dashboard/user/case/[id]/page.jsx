@@ -1,5 +1,7 @@
 "use client";
 
+import ContentPlaceholder from "../../../../../components/content-placeholder";
+
 import useCaseUpdates from "../../../../../lib/use-case-updates";
 
 import { useEffect, useState } from "react";
@@ -91,8 +93,8 @@ export default function CaseDetailsPage() {
     <div className={styles.workspace}>
       <WorkspaceHeader messagesHref={lawyer ? chatUrl : undefined} />
       <main className={styles.main}>
-        <div className={styles.crumb}><Link href={isLawyer ? "/dashboard/lawyer" : "/dashboard/user"}>My cases</Link><span aria-hidden="true"> / </span>Case {id}</div>
-        {loadError ? <p role="alert">{loadError}</p> : !detail ? <p role="status">Loading case…</p> : (
+        <div className={styles.crumb}><Link prefetch={true} href={isLawyer ? "/dashboard/lawyer" : "/dashboard/user"}>My cases</Link><span aria-hidden="true"> / </span>Case {id}</div>
+        {loadError ? <p role="alert">{loadError}</p> : !detail ? <ContentPlaceholder /> : (
           <div className={styles.layout}>
             <section className={styles.panel} aria-label="Case stages"><CaseStages status={detail.status} /></section>
             <section className={styles.panel}>
@@ -111,14 +113,14 @@ export default function CaseDetailsPage() {
                 <span className={styles.badge}>{resolved ? "Case archive" : "Next action"}</span>
                 <h2>{resolved ? "Review your case archive" : lawyer ? "Contact your lawyer" : "Prepare your case documents"}</h2>
                 {lawyer && !resolved ? (
-                  <Link className={styles.action} href={chatUrl}>Open messages <ArrowUpRight size={17} /></Link>
+                  <Link prefetch={true} className={styles.action} href={chatUrl}>Open messages <ArrowUpRight size={17} /></Link>
                 ) : !resolved && <a className={styles.action} href="#case-documents">Go to documents <ArrowUpRight size={17} /></a>}
               </section>
               {lawyer && (
                 <section className={`${styles.panel} ${styles.message}`} aria-label="Lawyer messages">
                   <span className={styles.fileIcon}><MessageSquare size={21} /></span>
                   <div><h2>{lawyer}</h2><p>{message?.text || "Open your case conversation to see messages."}</p></div>
-                  <Link className={styles.outline} href={chatUrl}>{message ? "Reply" : "Open messages"}</Link>
+                  <Link prefetch={true} className={styles.outline} href={chatUrl}>{message ? "Reply" : "Open messages"}</Link>
                 </section>
               )}
               <CaseProgress caseId={id} isLawyer={isLawyer} onChange={() => setRevision((value) => value + 1)} />

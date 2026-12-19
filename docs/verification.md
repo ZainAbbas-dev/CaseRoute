@@ -97,3 +97,20 @@ milestone completion, offline recovery and admin reassignment, with no page
 reloads, page errors or mobile overflow. It now runs in the GitHub CI workflow.
 Production external-service verification is distinct: workspace credentials for
 S3/ClamAV/TURN/live AI were absent, so those service checks are not claimed.
+
+## Dashboard loading and repeat navigation
+
+Replaced visible Loading/Checking-session text with shared static placeholders
+across dashboard resources and reset-password suspense. Dashboard links explicitly
+prefetch routes. Client case overviews and message lists reuse memory-only,
+15-second session-scoped snapshots while fetching fresh data. Snapshots clear on
+session changes and live case invalidation; they do not persist across reloads.
+Initial session verification, expired-session redirects and error messages remain
+active. This improves repeat navigation; first visits still depend on network and
+API response times and may show a placeholder.
+
+Verification: frontend unit checks cover cache session isolation, expiry and
+invalidation. Browser navigation checks hold fresh responses to verify existing
+case content appears immediately, verify session retries preserve form input,
+and verify expired sessions redirect and clear credentials. Frontend lint and
+production build passed.

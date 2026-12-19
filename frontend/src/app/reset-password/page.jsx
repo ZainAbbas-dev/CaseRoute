@@ -1,5 +1,7 @@
 "use client";
 
+import ContentPlaceholder from "../../components/content-placeholder";
+
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -64,7 +66,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<AuthScreen title="Reset password"><p role="status" className={styles.notice}>Loading…</p></AuthScreen>}>
+    <Suspense fallback={<AuthScreen title="Reset password"><ContentPlaceholder /></AuthScreen>}>
       <ResetPasswordForm />
     </Suspense>
   );

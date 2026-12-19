@@ -1,5 +1,7 @@
 "use client";
 
+import ContentPlaceholder from "../../../../components/content-placeholder";
+
 import FieldLabel from "../../../../components/field-label";
 
 import { useEffect, useState } from "react";
@@ -61,7 +63,7 @@ export default function LegalAssistantPage() {
             <div className={styles.headerRow}><h2>Conversations</h2>
               <button className={styles.secondary} type="button" disabled={busy} onClick={() => { setCurrent(null); setQuestion(""); setConsent(false); setError(""); }}>New conversation</button>
             </div>
-            {!threads ? !error && <p role="status">Loading conversations…</p> : threads.length ? <ul>{threads.map((thread) => (
+            {!threads ? !error && <ContentPlaceholder /> : threads.length ? <ul>{threads.map((thread) => (
               <li className={styles.row} key={thread.id}>
                 <button className={styles.secondary} type="button" disabled={busy} onClick={() => perform(async (options) => {
                   const { data } = await axios.get(`${base}/${thread.id}`, options);

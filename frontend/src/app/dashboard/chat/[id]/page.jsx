@@ -165,7 +165,7 @@ function Conversation({ id }) {
       <main className={styles.desk}>
         <div className={styles.hero}>
           <div><h1>{title}</h1><p>{connected ? locked ? "Read-only conversation" : "Connected" : "Connecting…"}</p></div>
-          <Link className={styles.heroLink} href={`${home}/case/${id}`}>Back to case</Link>
+          <Link prefetch={true} className={styles.heroLink} href={`${home}/case/${id}`}>Back to case</Link>
         </div>
         <div className={styles.sections}>
           {error && <p className={`${styles.notice} ${styles.error}`} role="alert">{error}</p>}

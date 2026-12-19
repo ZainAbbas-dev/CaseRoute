@@ -1,5 +1,7 @@
 "use client";
 
+import ContentPlaceholder from "../../components/content-placeholder";
+
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import axios from "axios";
@@ -60,15 +62,15 @@ export default function DashboardLayout({ children }) {
   }, [destination, router]);
 
   const sessionError = error && <div role="alert" className="p-6">{error} <button onClick={() => setRetry((value) => value + 1)}>Retry</button></div>;
-  if (!verifiedUser || destination) return sessionError || <p className="p-6" role="status">Checking your session…</p>;
+  if (!verifiedUser || destination) return sessionError || <ContentPlaceholder />;
 
   const links = workspaces[verifiedUser.role]?.links ?? [];
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
         <nav aria-label="Dashboard sidebar">
-          {links.map(({ href, label }) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
-          <Link href="/dashboard/account" aria-current={path === "/dashboard/account" ? "page" : undefined}>Account settings</Link>
+          {links.map(({ href, label }) => <Link prefetch={true} key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
+          <Link prefetch={true} href="/dashboard/account" aria-current={path === "/dashboard/account" ? "page" : undefined}>Account settings</Link>
         </nav>
       </aside>
       <div className={styles.content}><CaseLiveUpdates token={token} />{sessionError}{children}</div>

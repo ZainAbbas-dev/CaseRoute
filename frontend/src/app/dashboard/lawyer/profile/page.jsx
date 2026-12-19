@@ -1,5 +1,7 @@
 "use client";
 
+import ContentPlaceholder from "../../../../components/content-placeholder";
+
 import FieldLabel from "../../../../components/field-label";
 
 import { useState, useEffect } from "react";
@@ -107,7 +109,7 @@ export default function LawyerProfileEditor() {
       <main className={`${styles.desk} ${styles.profile}`}>
         <div className={styles.hero}>
           <div><h1>Professional Profile</h1><p>Update your practice details and submit your bar ID for review.</p></div>
-          <Link className={styles.heroLink} href="/dashboard/lawyer">Back to dashboard</Link>
+          <Link prefetch={true} className={styles.heroLink} href="/dashboard/lawyer">Back to dashboard</Link>
         </div>
         <div className={styles.sections}>
           <section className={styles.section}>
@@ -115,7 +117,7 @@ export default function LawyerProfileEditor() {
               <div role="alert" className={`${styles.notice} ${styles.error}`}>
                 {loadingError} <button type="button" className={styles.secondary} onClick={() => setRevision((value) => value + 1)}>Retry</button>
               </div>
-            ) : !profile ? <p role="status">Loading profile…</p> : (
+            ) : !profile ? <ContentPlaceholder /> : (
               <form className={styles.form} onSubmit={saveProfile}>
                 <div className={styles.grid}>
                   <label className={styles.field}><FieldLabel>Legal specialization</FieldLabel> <input required maxLength={100} placeholder="Enter your legal specialization" value={profile.specialization} onChange={(event) => setProfile({ ...profile, specialization: event.target.value })} />

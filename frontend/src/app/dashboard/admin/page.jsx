@@ -1,5 +1,7 @@
 "use client";
 
+import ContentPlaceholder from "../../../components/content-placeholder";
+
 import useCaseUpdates from "../../../lib/use-case-updates";
 
 import FieldLabel from "../../../components/field-label";
@@ -147,7 +149,7 @@ export default function AdminDashboard() {
               {records.queue && !errors.queue && <span className={styles.tag}>{records.queue.length} unverified</span>}
             </div>
             {notice("queue")}
-            {errors.queue ? loadError("queue") : !records.queue ? <p role="status">Loading verification queue…</p>
+            {errors.queue ? loadError("queue") : !records.queue ? <ContentPlaceholder />
               : records.queue.length === 0 ? <p>No unverified lawyers are awaiting review.</p> : (
                 <ul className={styles.grid}>
                   {records.queue.map((lawyer) => {
@@ -193,7 +195,7 @@ export default function AdminDashboard() {
             <h2 id="oversight-title">Case oversight</h2>
             <p>Recent cases and status only. Case contents are restricted to the participants.</p>
             {notice("oversight")}
-            {errors.oversight ? loadError("oversight") : !records.oversight ? <p>Loading cases…</p> : (
+            {errors.oversight ? loadError("oversight") : !records.oversight ? <ContentPlaceholder /> : (
               <ul>{records.oversight.map((item) => <li className={styles.row} key={item.id}>
                 <div><h3>Case {item.id}</h3><p className="capitalize">{item.status.replaceAll("_", " ").toLowerCase()} · {item.category || "Uncategorized"}</p></div>
                 {item.actions.length > 0 && <form className={styles.actions} onSubmit={(event) => {
@@ -210,7 +212,7 @@ export default function AdminDashboard() {
           </section>
           <section id="accounts" className={styles.section} aria-labelledby="accounts-title">
             <h2 id="accounts-title">User accounts</h2>
-            {errors.accounts ? loadError("accounts") : !records.accounts ? <p>Loading accounts…</p> : (
+            {errors.accounts ? loadError("accounts") : !records.accounts ? <ContentPlaceholder /> : (
               <ul>{records.accounts.map((account) => <li className={styles.row} key={account.id}>
                 <div><h3>{account.name}</h3><p>{account.email}</p></div>
                 <span className={styles.tag}>{account.role} · {account.emailVerifiedAt ? "Email verified" : "Email unverified"}</span>
@@ -221,7 +223,7 @@ export default function AdminDashboard() {
           <section className={styles.section} aria-labelledby="registry-title">
             <div className={styles.headerRow}><h2 id="registry-title">Lawyer Registry</h2></div>
             {notice("stats")}
-            {errors.stats ? <p>Could not load the lawyer registry.</p> : !records.stats ? <p role="status">Loading registry…</p>
+            {errors.stats ? <p>Could not load the lawyer registry.</p> : !records.stats ? <ContentPlaceholder />
               : records.stats.lawyers.length === 0 ? <p>No lawyers have registered.</p> : (
                 <div className={styles.table}>
                   <table>

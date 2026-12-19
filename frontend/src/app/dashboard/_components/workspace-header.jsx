@@ -67,7 +67,7 @@ export default function WorkspaceHeader({ messagesHref }) {
   return (
     <header className={styles.header}>
       <div className={styles.bar}>
-        <Link href={workspace.home} className={styles.brand}>
+        <Link prefetch={true} href={workspace.home} className={styles.brand}>
           <Scale size={21} aria-hidden="true" />
           CaseRoute
         </Link>
@@ -76,14 +76,14 @@ export default function WorkspaceHeader({ messagesHref }) {
             const active = pathname === href;
             const inCaseDetails = href === "/dashboard/user" && pathname.startsWith("/dashboard/user/case/");
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : inCaseDetails ? "location" : undefined}>
+              <Link prefetch={true} key={href} href={href} aria-current={active ? "page" : inCaseDetails ? "location" : undefined}>
                 {label}
               </Link>
             );
           })}
         </nav>
         <div className={styles.account}>
-          <Link href="/dashboard/account" className={styles.avatar} title={name} aria-label="Account settings">{initials}</Link>
+          <Link prefetch={true} href="/dashboard/account" className={styles.avatar} title={name} aria-label="Account settings">{initials}</Link>
           <button type="button" className={styles.signOut} onClick={signOut}>
             <LogOut size={16} aria-hidden="true" />
             Sign out

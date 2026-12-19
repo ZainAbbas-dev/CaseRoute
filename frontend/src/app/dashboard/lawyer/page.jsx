@@ -1,5 +1,7 @@
 "use client";
 
+import ContentPlaceholder from "../../../components/content-placeholder";
+
 import useCaseUpdates from "../../../lib/use-case-updates";
 
 import FieldLabel from "../../../components/field-label";
@@ -75,7 +77,7 @@ export default function LawyerDashboard() {
       <main className={styles.desk}>
         <div className={styles.hero}>
           <div><h1>Lawyer dashboard</h1><p>Review incoming requests and manage assigned cases.</p></div>
-          <Link className={styles.heroLink} href="/dashboard/lawyer/profile">Edit professional profile</Link>
+          <Link prefetch={true} className={styles.heroLink} href="/dashboard/lawyer/profile">Edit professional profile</Link>
         </div>
         <dl className={styles.metrics}>
           <div className={styles.metric}><dt>Active cases</dt><dd>{data ? active.length : "—"}</dd></div>
@@ -90,7 +92,7 @@ export default function LawyerDashboard() {
             <strong>{verificationLabels[data.verification.status] || "Verification unavailable"}</strong>
             {data.verification.review?.reason && <span>{data.verification.review.reason}</span>}
             {["pending", "rejected", "suspended"].includes(data.verification.status) && (
-              <Link className={styles.secondary} href="/dashboard/lawyer/profile">Manage credentials</Link>
+              <Link prefetch={true} className={styles.secondary} href="/dashboard/lawyer/profile">Manage credentials</Link>
             )}
           </div>
         )}
@@ -99,7 +101,7 @@ export default function LawyerDashboard() {
             <div className={styles.headerRow}><h2 id="requests-title">Incoming case requests</h2>
               <button type="button" className={styles.secondary} onClick={refresh}>Refresh requests</button>
             </div>
-            {!data ? <p>Loading requests…</p> : requests.length === 0 ? <p>No case requests yet.</p> : (
+            {!data ? <ContentPlaceholder /> : requests.length === 0 ? <p>No case requests yet.</p> : (
               <ul className={styles.grid}>{requests.map((request) => (
                 <li className={styles.card} key={request.id}>
                   <h3>{request.case.title}</h3>
@@ -145,12 +147,12 @@ function CaseGroup({ title, items, loaded }) {
   return (
     <section className={styles.section} aria-label={title}>
       <h2>{title}</h2>
-      {!loaded ? <p>Loading cases…</p> : items.length === 0 ? <p>No cases in this group.</p> : (
+      {!loaded ? <ContentPlaceholder /> : items.length === 0 ? <p>No cases in this group.</p> : (
         <ul>{items.map((item) => <li className={styles.row} key={item.id}>
           <div><h3>{item.title}</h3><p className="capitalize">{statusLabel(item.status)} · {item.user?.name || "Client"}</p></div>
           <div className={styles.actions}>
-            <Link className={styles.secondary} href={`/dashboard/lawyer/case/${item.id}`}>Case details</Link>
-            <Link className={styles.secondary} href={`/dashboard/chat/${item.id}`}>Open chat</Link>
+            <Link prefetch={true} className={styles.secondary} href={`/dashboard/lawyer/case/${item.id}`}>Case details</Link>
+            <Link prefetch={true} className={styles.secondary} href={`/dashboard/chat/${item.id}`}>Open chat</Link>
           </div>
         </li>)}</ul>
       )}

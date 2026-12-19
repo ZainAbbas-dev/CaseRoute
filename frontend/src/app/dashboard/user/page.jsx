@@ -1,5 +1,9 @@
 "use client";
 
+import { readSnapshot, writeSnapshot } from "../../../lib/dashboard-snapshots.mjs";
+
+import ContentPlaceholder from "../../../components/content-placeholder";
+
 import useCaseUpdates from "../../../lib/use-case-updates";
 
 import { apiBase, authHeaders } from "../../../lib/api";
@@ -16,9 +20,9 @@ export default function UserDashboard() {
   const { user } = useAuthStore();
   const router = useRouter();
   const liveRevision = useCaseUpdates();
-  const [cases, setCases] = useState([]);
+  const [cases, setCases] = useState(() => readSnapshot(`cases:${user?.id}`) ?? []);
   const [loadError, setLoadError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => !readSnapshot(`cases:${user?.id}`));
   
 
   // Route Protection & Fetch Cases
@@ -34,6 +38,7 @@ export default function UserDashboard() {
         const response = await axios.get(
           `${apiBase}/api/cases/user/${user.id}`, { headers: authHeaders(), signal: controller.signal },
         );
+        writeSnapshot(`cases:${user?.id}`, response.data);
         setCases(response.data);
         setLoadError("");
       } catch (error) {
@@ -59,10 +64,10 @@ export default function UserDashboard() {
         </header>
         <div className={`${styles.headerRow} mb-6`}>
           <h2 className="text-2xl font-bold">Your Cases</h2>
-          <Link className={styles.button} href="/dashboard/user/new-case">+ New Case</Link>
+          <Link prefetch={true} className={styles.button} href="/dashboard/user/new-case">+ New Case</Link>
         </div>
         {loadError ? <p role="alert" className={`${styles.notice} ${styles.error}`}>{loadError}</p> : isLoading ? (
-          <p className="text-black">Loading your cases...</p>
+          <ContentPlaceholder />
         ) : cases.length === 0 ? (
           <div className="bg-dashboard-surface p-10 rounded-xl shadow-sm border border-brand-100 text-center">
             <h2 className="text-xl font-semibold text-black mb-2">
