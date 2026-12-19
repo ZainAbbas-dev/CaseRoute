@@ -333,3 +333,11 @@ official documents. Local tests use synthetic material and exercise the
 integration contract. Provider requests have a 20-second default timeout,
 configurable through `LEGAL_AI_TIMEOUT_MS`. The API enforces five requests per
 minute per verified client through PostgreSQL, including concurrent requests.
+
+### Separate accounts in browser tabs
+
+Authentication uses tab-scoped sessionStorage. A client and a lawyer can sign in
+in different tabs of the same browser; refreshing or signing out of one tab does
+not replace the other tab's identity. A new independent tab requires sign-in,
+and closing a tab ends its local session. Existing shared localStorage logins are
+not imported automatically: sign in once in each tab after this upgrade.

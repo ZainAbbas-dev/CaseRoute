@@ -51,7 +51,7 @@ function Conversation({ id }) {
   useEffect(() => {
     if (!user) return;
     const controller = new AbortController();
-    const connection = io(apiBase, { auth: { token: localStorage.getItem("token") }, autoConnect: false });
+    const connection = io(apiBase, { auth: { token: sessionStorage.getItem("token") }, autoConnect: false });
     let generation = 0;
     connection.on("connect", async () => {
       const current = ++generation;

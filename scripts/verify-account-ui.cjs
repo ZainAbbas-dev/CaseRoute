@@ -14,7 +14,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
    const user=await db.user.create({data:{role,name:'Account UI fixture',email:randomUUID()+'@example.test',password:'unused',emailVerifiedAt:new Date()}});ids.push(user.id);
    const token=await createSession(user.id);
    const context=await browser.newContext();
-   await context.addInitScript(({user,token})=>{localStorage.setItem('user',JSON.stringify(user));localStorage.setItem('token',token)},{user,token});
+   await context.addInitScript(({user,token})=>{sessionStorage.setItem('user',JSON.stringify(user));sessionStorage.setItem('token',token)},{user,token});
    const page=await context.newPage();const errors=[];page.on('pageerror',error=>errors.push(error.message));
    for(const width of [1440,390]) {
     await page.setViewportSize({width,height:350});

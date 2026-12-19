@@ -145,3 +145,19 @@ build passed. The dedicated PostgreSQL/Chromium regression verified all three
 roles at desktop/mobile widths after scrolling analytics, plus client/admin
 photo upload, header rendering, reload persistence and removal. This browser
 regression is included in the GitHub verification workflow.
+
+## Independent accounts in browser tabs
+
+Moved stored identity/token, API authorization, session validation, account saves,
+chat sockets and dashboard snapshots from shared localStorage to tab-scoped
+sessionStorage. Existing shared credentials are not used as a fallback; explicit
+sign-in clears their legacy keys. Browser storage does not override server-side
+session or role verification. New independent tabs require sign-in.
+
+The real Chromium regression uses one browser context and two tabs (not separate
+contexts), performs actual client/lawyer login through the UI, refreshes each tab
+twice, injects stale legacy shared identity, and signs out the client. Both tabs
+retain their own account/token on refresh, legacy identity is ignored, and the
+lawyer remains signed in after client logout. The regression runs in CI alongside
+updated realtime and account-photo checks. Frontend unit tests, lint and
+production build passed.

@@ -5,7 +5,7 @@ let session;
 function currentSession() {
   if (typeof window === 'undefined') return null;
   let token;
-  try { token = window.localStorage.getItem('token'); } catch { return null; }
+  try { token = window.sessionStorage.getItem('token'); } catch { return null; }
   if (token !== session) { snapshots.clear(); session = token; }
   return token;
 }

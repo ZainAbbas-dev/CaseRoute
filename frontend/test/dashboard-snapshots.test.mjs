@@ -4,7 +4,7 @@ import { readSnapshot, writeSnapshot, clearSnapshots } from '../src/lib/dashboar
 
 test('dashboard snapshots isolate sessions, expire and invalidate on live changes', () => {
   let token = 'first';
-  globalThis.window = { localStorage: { getItem: () => token } };
+  globalThis.window = { sessionStorage: { getItem: () => token } };
   const originalNow = Date.now;
   let now = originalNow();
   Date.now = () => now;

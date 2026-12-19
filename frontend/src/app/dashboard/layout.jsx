@@ -18,7 +18,7 @@ export default function DashboardLayout({ children }) {
   const router = useRouter();
   const path = usePathname();
   const [verifiedSession, setVerifiedSession] = useState(null);
-  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+  const token = typeof window !== "undefined" ? sessionStorage.getItem("token") : null;
   const verifiedUser = token && verifiedSession?.token === token ? verifiedSession.user : null;
   const destination = verifiedUser ? dashboardDestination(verifiedUser, path) : null;
   const [error, setError] = useState("");

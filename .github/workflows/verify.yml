@@ -66,3 +66,4 @@ jobs:
           trap 'kill "$api_pid" "$frontend_pid" 2>/dev/null || true' EXIT
           node scripts/verify-realtime.cjs
           node scripts/verify-account-ui.cjs
+          node scripts/verify-tab-sessions.cjs

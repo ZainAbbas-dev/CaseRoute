@@ -24,7 +24,7 @@ export default function AccountSettings() {
     try {
       const name = new FormData(event.currentTarget).get("name");
       const { data } = await axios.patch(`${apiBase}/api/auth/account`, { name, avatar }, { headers: authHeaders() });
-      login(data.user, localStorage.getItem("token"));
+      login(data.user, sessionStorage.getItem("token"));
       setMessage({ text: "Account details saved." });
     } catch (error) {
       setMessage({ error: true, text: error.response?.data?.error || "Could not save your account details." });
