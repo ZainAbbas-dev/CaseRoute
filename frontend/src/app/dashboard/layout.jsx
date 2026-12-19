@@ -7,40 +7,61 @@ import Link from "next/link";
 import { workspaces } from "./_components/workspace-header";
 import styles from "./_components/dashboard-shell.module.css";
 import useAuthStore from "../../store/useAuthStore";
-import { apiBase, authHeaders } from "../../lib/api";
+import { apiBase } from "../../lib/api";
+import { dashboardDestination } from "../../lib/dashboard-access.mjs";
 
 export default function DashboardLayout({ children }) {
-  const user = useAuthStore((state) => state.user);
+  useAuthStore((state) => state.user);
   const router = useRouter();
   const path = usePathname();
-  const [authorizedPath, setAuthorizedPath] = useState("");
+  const [verifiedSession, setVerifiedSession] = useState(null);
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+  const verifiedUser = token && verifiedSession?.token === token ? verifiedSession.user : null;
+  const destination = verifiedUser ? dashboardDestination(verifiedUser, path) : null;
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
     const controller = new AbortController();
-    axios.get(`${apiBase}/api/auth/session`, { headers: authHeaders(), signal: controller.signal })
+    axios.get(`${apiBase}/api/auth/session`, {
+      headers: { Authorization: `Bearer ${token}` }, signal: controller.signal, timeout: 20000,
+    })
       .then(({ data: { user } }) => {
-        if (!user.emailVerifiedAt) return router.replace("/verify-email");
-        const home = { ADMIN: "/dashboard/admin", LAWYER: "/dashboard/lawyer", USER: "/dashboard/user" }[user.role];
-        const shared = path === "/dashboard/account" || path === "/dashboard/analytics" ||
-          (user.role !== "ADMIN" && (path === "/dashboard/messages" || path.startsWith("/dashboard/chat/")));
-        if (!shared && path !== home && !path.startsWith(home + "/")) return router.replace(home);
-        useAuthStore.getState().login(user, localStorage.getItem("token"));
+        if (controller.signal.aborted) return;
+        const next = dashboardDestination(user, path);
+        if (next === "/login" || next === "/verify-email") {
+          setVerifiedSession(null);
+          router.replace(next);
+          return;
+        }
+        useAuthStore.getState().login(user, token);
+        setVerifiedSession({ token, user });
         setError("");
-        setAuthorizedPath(path);
+        if (next) router.replace(next);
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
-        if (error.response?.status === 401) router.replace("/login");
-        else setError("Could not check your session.");
+        if (error.response?.status === 401 || error.response?.status === 403) {
+          setVerifiedSession(null);
+          useAuthStore.getState().logout();
+          router.replace("/login");
+        } else setError("Could not check your session.");
       });
     return () => controller.abort();
-  }, [path, retry, router]);
+  }, [path, retry, router, token]);
 
-  if (error) return <div role="alert" className="p-6">{error} <button onClick={() => setRetry((value) => value + 1)}>Retry</button></div>;
-  if (authorizedPath !== path) return <p className="p-6" role="status">Checking your session…</p>;
-  const links = workspaces[user?.role]?.links ?? [];
+  useEffect(() => {
+    if (destination) router.replace(destination);
+  }, [destination, router]);
+
+  const sessionError = error && <div role="alert" className="p-6">{error} <button onClick={() => setRetry((value) => value + 1)}>Retry</button></div>;
+  if (!verifiedUser || destination) return sessionError || <p className="p-6" role="status">Checking your session…</p>;
+
+  const links = workspaces[verifiedUser.role]?.links ?? [];
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
@@ -49,7 +70,7 @@ export default function DashboardLayout({ children }) {
           <Link href="/dashboard/account" aria-current={path === "/dashboard/account" ? "page" : undefined}>Account settings</Link>
         </nav>
       </aside>
-      <div className={styles.content}>{children}</div>
+      <div className={styles.content}>{sessionError}{children}</div>
     </div>
   );
 }

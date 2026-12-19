@@ -66,3 +66,9 @@ A read-only production check of the dedicated test lawyer found approval false, 
 ## Discoverable lawyer approval
 
 Unverified lawyers with no uploaded Bar ID now remain visible in the admin Verification Queue. The Lawyer Registry links eligible review states to the individual review card. Review cards show explicit Approve lawyer and Reject buttons. Approval remains disabled while Bar ID, license number, qualifications or jurisdiction are missing, with the missing fields listed. The backend still rejects incomplete approvals. A browser check covers registry navigation, disabled incomplete approval and successful completed-profile approval; the database-backed integration test covers incomplete profiles remaining visible while approval is rejected.
+
+## Session-check navigation flash
+
+The dashboard no longer ties its verified state to one pathname. The first dashboard entry still waits for a server-validated session. Later permitted navigation renders immediately using that verified token/identity while session revalidation runs in the background. Role-specific routes are checked synchronously against the verified identity; a different token requires verification again. A 401/403 clears the verified state and stored credentials and redirects to login. Temporary revalidation errors show a retry notice without unmounting the current page.
+
+The browser regression reproduced the original loading-screen replacement, then passed after the fix with the second session response held pending. Additional browser checks verify preservation of unsaved form input during a temporary error, recovery through Retry, and logout on session expiry. Unit checks cover role boundaries, prefix lookalikes, unverified identities and shared routes. All 10 frontend tests, lint and production build passed. Server-side authorization is unchanged.
