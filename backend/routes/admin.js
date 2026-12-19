@@ -40,12 +40,52 @@ router.get('/case-oversight', async (req, res, next) => {
   try {
     const records = await prisma.case.findMany({
       orderBy: { id: 'desc' }, take: 100,
-      select: { id: true, status: true, category: true, createdAt: true, lawyerId: true, userId: true },
+      select: { id: true, status: true, category: true, createdAt: true, lawyerId: true, userId: true, lawyer: { select: { name: true } } },
     });
     res.json(records.map(({ userId, lawyerId, ...record }) => ({
-      ...record, actions: availableActions({ ...record, userId, lawyerId }, req.user),
+      ...record, lawyerId, actions: availableActions({ ...record, userId, lawyerId }, req.user),
     })));
   } catch (error) { next(error); }
+});
+
+// Manual administrator allocation is distinct from client marketplace requests.
+router.get('/assignment-lawyers', async (req, res, next) => {
+  try {
+    res.json(await prisma.user.findMany({
+      where: { role: 'LAWYER', isVerified: true, emailVerifiedAt: { not: null }, strikes: { lt: 3 }, lawyerProfile: { is: { suspendedAt: null } } },
+      select: { id: true, name: true, lawyerProfile: { select: { specialization: true, available: true } } },
+      orderBy: { name: 'asc' },
+    }));
+  } catch (error) { next(error); }
+});
+
+router.put('/cases/:caseId/assign', async (req, res, next) => {
+  const { WorkflowError, fail, id, text, lockCase, findPossibleConflict } = require('../services/case-workflow');
+  try {
+    const caseId = id(req.params.caseId), lawyerId = id(req.body?.lawyerId);
+    const reason = text(req.body?.reason, 2000, true);
+    if (req.body?.conflictReviewed !== true) fail(400, 'Confirm that you reviewed the assignment and conflicts.');
+    const recipients = await prisma.$transaction(async tx => {
+      const record = await lockCase(tx, caseId);
+      if (record.status !== 'AWAITING_ASSIGNMENT' || record.lawyerId) fail(409, 'Only cases awaiting assignment can be assigned.');
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${lawyerId} FOR UPDATE`;
+      const lawyer = await tx.user.findFirst({ where: { id: lawyerId, role: 'LAWYER', isVerified: true, emailVerifiedAt: { not: null }, strikes: { lt: 3 }, lawyerProfile: { is: { suspendedAt: null } } }, select: { id: true } });
+      if (!lawyer) fail(409, 'Select an approved, email-verified lawyer who is not suspended or banned.');
+      if (await findPossibleConflict(tx, record, lawyerId)) fail(409, 'A possible conflict was detected. Use the lawyer request and screening workflow for this case.');
+      const pending = await tx.caseRequest.findMany({ where: { caseId, status: 'PENDING' }, select: { lawyerId: true } });
+      await tx.caseRequest.updateMany({ where: { caseId, status: 'PENDING' }, data: { status: 'WITHDRAWN', reason: 'Replaced by administrator assignment' } });
+      await tx.caseRequest.create({ data: { caseId, lawyerId, status: 'ACCEPTED', reason } });
+      await tx.case.update({ where: { id: caseId }, data: { lawyerId, status: 'ASSIGNED' } });
+      await tx.caseHistory.create({ data: { caseId, actorId: req.user.id, event: 'admin_assign', fromStatus: record.status, toStatus: 'ASSIGNED', reason } });
+      await tx.auditLog.create({ data: { actorId: req.user.id, action: 'admin_assign', resource: 'case', resourceId: String(caseId) } });
+      return pending.map(item => item.lawyerId);
+    });
+    await require('../services/case-events').publishCaseChange(req.app.get('io'), caseId, recipients);
+    res.json({ message: 'Lawyer assigned successfully.', caseId, lawyerId, status: 'ASSIGNED' });
+  } catch (error) {
+    if (error instanceof WorkflowError) return res.status(error.status).json({ error: error.message });
+    next(error);
+  }
 });
 
 router.get('/accounts', async (req, res, next) => {

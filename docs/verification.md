@@ -114,3 +114,16 @@ invalidation. Browser navigation checks hold fresh responses to verify existing
 case content appears immediately, verify session retries preserve form input,
 and verify expired sessions redirect and clear credentials. Frontend lint and
 production build passed.
+
+## Administrator assignment controls
+
+Added administrator-only candidate listing and transactional case allocation,
+with approved/email-verified lawyer checks, suspension and strike restrictions,
+required reason/review acknowledgement, conflict rejection, duplicate assignment
+protection, history/audit entries and live participant updates. Added visible
+lawyer selection and Assign lawyer controls to awaiting-assignment case rows.
+HTTP integration covers client denial, invalid acknowledgement/candidate,
+unapproved/suspended lawyer rejection, conflict rejection, concurrent requests
+(200/409), and resulting client status/history. The Chromium realtime regression
+now starts with an unassigned case and allocates it through the actual admin form
+before verifying live progress, offline recovery and reassignment.

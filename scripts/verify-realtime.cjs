@@ -26,7 +26,7 @@ const web = process.env.TEST_FRONTEND_URL || 'http://localhost:3001';
       users.push({ ...user, token: await createSession(user.id) });
     }
     await db.lawyerProfile.create({ data: { userId: users[1].id, specialization: 'Property', experience: 5, location: 'Lahore' } });
-    record = await db.case.create({ data: { title: 'Realtime case fixture', description: 'Synthetic verification', userId: users[0].id, lawyerId: users[1].id, status: 'ASSIGNED' } });
+    record = await db.case.create({ data: { title: 'Realtime case fixture', description: 'Synthetic verification', userId: users[0].id, status: 'AWAITING_ASSIGNMENT' } });
     const context = await browser.newContext();
     await context.addInitScript(user => { localStorage.setItem('user',JSON.stringify(user)); localStorage.setItem('token', user.token); }, users[0]);
     const dashboard = await context.newPage(); const detail = await context.newPage();
@@ -40,6 +40,18 @@ const web = process.env.TEST_FRONTEND_URL || 'http://localhost:3001';
       const response = await fetch(api+'/api/workflow/cases/'+record.id+path, { method:'POST', headers:{ authorization:'Bearer '+user.token, 'content-type':'application/json' }, body:JSON.stringify(body) });
       assert.ok(response.ok,await response.text());
     };
+    const adminContext = await browser.newContext();
+    await adminContext.addInitScript(user => { localStorage.setItem('user',JSON.stringify(user)); localStorage.setItem('token', user.token); }, users[2]);
+    const adminPage = await adminContext.newPage();
+    await adminPage.goto(web+'/dashboard/admin');
+    const assignment = adminPage.getByRole('form',{name:'Assign lawyer to case '+record.id,exact:true});
+    await assignment.getByRole('combobox').selectOption(String(users[1].id));
+    await assignment.getByLabel('Assignment reason',{exact:true}).fill('Browser assignment verification');
+    await assignment.getByRole('checkbox').check();
+    await assignment.getByRole('button',{name:'Assign lawyer',exact:true}).click();
+    await dashboard.getByText('assigned',{exact:true}).waitFor();
+    await adminPage.getByText('Lawyer assigned successfully.',{exact:true}).waitFor();
+    await adminContext.close();
     let navigations=0;
     for (const page of [dashboard,detail]) page.on('framenavigated',frame=> { if (frame===page.mainFrame()) navigations++; });
     await mutate('/transition',{action:'start'});
@@ -68,7 +80,7 @@ const web = process.env.TEST_FRONTEND_URL || 'http://localhost:3001';
       await page.setViewportSize({width:390,height:844});
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'No horizontal overflow');
     }
-    console.log('PASS: live dashboard/detail status, progress, milestones, private notes, offline recovery and admin reassignment; no reload or browser errors.');
+    console.log('PASS: admin assignment UI and live dashboard/detail status, progress, milestones, private notes, offline recovery and admin reassignment; no reload or browser errors.');
   } finally {
     await browser.close();
     if(record) {

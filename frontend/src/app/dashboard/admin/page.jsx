@@ -19,6 +19,7 @@ const resources = {
   stats: ["/stats", "Dashboard totals and lawyer registry"],
   queue: ["/verification-queue", "Verification queue"],
   oversight: ["/case-oversight", "Case oversight"],
+  assignmentLawyers: ["/assignment-lawyers", "Lawyers available for administrator assignment"],
   accounts: ["/accounts", "User accounts"],
 };
 
@@ -197,7 +198,24 @@ export default function AdminDashboard() {
             {notice("oversight")}
             {errors.oversight ? loadError("oversight") : !records.oversight ? <ContentPlaceholder /> : (
               <ul>{records.oversight.map((item) => <li className={styles.row} key={item.id}>
-                <div><h3>Case {item.id}</h3><p className="capitalize">{item.status.replaceAll("_", " ").toLowerCase()} · {item.category || "Uncategorized"}</p></div>
+                <div><h3>Case {item.id}</h3><p className="capitalize">{item.status.replaceAll("_", " ").toLowerCase()} · {item.category || "Uncategorized"}</p>{item.lawyer && <p>Assigned lawyer: {item.lawyer.name}</p>}</div>
+                {item.status === "AWAITING_ASSIGNMENT" && <form className={styles.form} aria-label={`Assign lawyer to case ${item.id}`} onSubmit={(event) => {
+                  event.preventDefault();
+                  const fields = Object.fromEntries(new FormData(event.currentTarget));
+                  runAction("oversight", `/cases/${item.id}/assign`, previous => previous, { ...fields, lawyerId: Number(fields.lawyerId), conflictReviewed: fields.conflictReviewed === "on" });
+                }}>
+                  <label className={styles.field}><FieldLabel>Assign lawyer</FieldLabel>
+                    <select required name="lawyerId" defaultValue="" disabled={!records.assignmentLawyers?.length}>
+                      <option value="">Select an approved lawyer</option>
+                      {records.assignmentLawyers?.map(lawyer => <option key={lawyer.id} value={lawyer.id}>{lawyer.name} · {lawyer.lawyerProfile.specialization}{lawyer.lawyerProfile.available ? "" : " (not accepting marketplace requests)"}</option>)}
+                    </select>
+                  </label>
+                  {errors.assignmentLawyers && loadError("assignmentLawyers")}
+                  {records.assignmentLawyers?.length === 0 && <p>No approved, email-verified lawyers are eligible. Check lawyer approval and suspension status.</p>}
+                  <label className={styles.field}><FieldLabel>Assignment reason</FieldLabel><input name="reason" required maxLength={2000} placeholder="Explain why this lawyer is being assigned" /></label>
+                  <label><input name="conflictReviewed" type="checkbox" required /> I have reviewed the lawyer’s suitability and potential conflicts.<span className="required-marker" aria-hidden="true" /></label>
+                  <button className={styles.button} disabled={busy !== null || !records.assignmentLawyers?.length}>Assign lawyer</button>
+                </form>}
                 {item.actions.length > 0 && <form className={styles.actions} onSubmit={(event) => {
                   event.preventDefault();
                   const body = Object.fromEntries(new FormData(event.currentTarget));

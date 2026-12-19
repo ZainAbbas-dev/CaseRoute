@@ -84,3 +84,16 @@ Production S3/ClamAV, live email delivery, real TURN audio and live legal-AI
 provider responses require credentialed service verification. Their secrets
 were not supplied to this workspace for this audit. A passing local test does
 not establish those external services are configured in production.
+
+## Administrator case allocation
+
+Case oversight now offers an Assign lawyer form for unassigned cases awaiting
+assignment. Administrators choose an approved, email-verified, non-banned,
+non-suspended lawyer, enter an assignment reason and confirm a suitability and
+conflict review. Manual allocation can select lawyers not accepting marketplace
+requests; the dropdown identifies that setting explicitly. Automated conflict
+matches block direct allocation and require the lawyer screening workflow.
+Assignment is transactional, closes pending requests, records an accepted
+engagement, writes status history/audit entries and publishes live invalidations.
+Clients retain their marketplace request flow. Administrators still cannot read
+private case documents, messages or descriptions through oversight.
