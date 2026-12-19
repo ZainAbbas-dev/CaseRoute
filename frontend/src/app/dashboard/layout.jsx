@@ -9,6 +9,7 @@ import styles from "./_components/dashboard-shell.module.css";
 import useAuthStore from "../../store/useAuthStore";
 import { apiBase } from "../../lib/api";
 import { dashboardDestination } from "../../lib/dashboard-access.mjs";
+import CaseLiveUpdates from "./_components/case-live-updates";
 
 export default function DashboardLayout({ children }) {
   useAuthStore((state) => state.user);
@@ -70,7 +71,7 @@ export default function DashboardLayout({ children }) {
           <Link href="/dashboard/account" aria-current={path === "/dashboard/account" ? "page" : undefined}>Account settings</Link>
         </nav>
       </aside>
-      <div className={styles.content}>{sessionError}{children}</div>
+      <div className={styles.content}><CaseLiveUpdates token={token} />{sessionError}{children}</div>
     </div>
   );
 }

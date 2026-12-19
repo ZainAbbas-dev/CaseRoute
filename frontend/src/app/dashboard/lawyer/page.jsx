@@ -1,5 +1,7 @@
 "use client";
 
+import useCaseUpdates from "../../../lib/use-case-updates";
+
 import FieldLabel from "../../../components/field-label";
 
 import { useEffect, useState } from "react";
@@ -20,6 +22,7 @@ const verificationLabels = {
 
 export default function LawyerDashboard() {
   const user = useAuthStore((state) => state.user);
+  const liveRevision = useCaseUpdates();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,7 +52,7 @@ export default function LawyerDashboard() {
     const focus = () => setRevision((value) => value + 1);
     window.addEventListener("focus", focus);
     return () => { controller.abort(); window.removeEventListener("focus", focus); };
-  }, [user?.id, user?.role, revision]);
+  }, [user?.id, user?.role, revision, liveRevision]);
 
   async function submit(requestId, action, body = {}) {
     setError("");

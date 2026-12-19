@@ -72,3 +72,28 @@ Unverified lawyers with no uploaded Bar ID now remain visible in the admin Verif
 The dashboard no longer ties its verified state to one pathname. The first dashboard entry still waits for a server-validated session. Later permitted navigation renders immediately using that verified token/identity while session revalidation runs in the background. Role-specific routes are checked synchronously against the verified identity; a different token requires verification again. A 401/403 clears the verified state and stored credentials and redirects to login. Temporary revalidation errors show a retry notice without unmounting the current page.
 
 The browser regression reproduced the original loading-screen replacement, then passed after the fix with the second session response held pending. Additional browser checks verify preservation of unsaved form input during a temporary error, recovery through Retry, and logout on session expiry. Unit checks cover role boundaries, prefix lookalikes, unverified identities and shared routes. All 10 frontend tests, lint and production build passed. Server-side authorization is unchanged.
+
+## README parity and realtime case tracking
+
+Audited all nine README screenshot references and the current feature table;
+recorded mappings and operational dependencies in current-feature-audit.md.
+Corrected outdated README versions, public admin registration, Base64 storage
+limits and the historical vault encryption caption. Added missing registry
+specialization/experience fields and client case overview progress summaries.
+
+Implemented authenticated per-user Socket.IO case invalidations after committed
+workflow and document changes. Dashboard lists, case status/history, public
+updates, milestone completion, document counts and admin oversight refresh in
+place. Unassigned clients subscribe too. Reconnect/focus and bounded fallback
+refresh recover missed events; private notes are excluded from client events.
+Per-send session checks exclude revoked sessions and unrelated accounts.
+
+Verification: 33 backend tests passed on the dedicated migrated PostgreSQL
+database, with zero skipped; 10 frontend tests, lint and Next production build
+passed. Extended lifecycle/socket integration covers unassigned tracking,
+participant isolation, private-note notifications, progress summaries and session
+revocation. The real Chromium two-page regression passed status/public progress,
+milestone completion, offline recovery and admin reassignment, with no page
+reloads, page errors or mobile overflow. It now runs in the GitHub CI workflow.
+Production external-service verification is distinct: workspace credentials for
+S3/ClamAV/TURN/live AI were absent, so those service checks are not claimed.

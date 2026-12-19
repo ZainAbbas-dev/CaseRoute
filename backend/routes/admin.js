@@ -8,7 +8,7 @@ router.use(requireUser, requireAdmin);
 
 const lawyerFields = {
   id: true, name: true, email: true, strikes: true, isVerified: true, verificationRejectedAt: true,
-  lawyerProfile: { select: { specialization: true, rating: true, reviewCount: true, suspendedAt: true } },
+  lawyerProfile: { select: { specialization: true, experience: true, rating: true, reviewCount: true, suspendedAt: true } },
 };
 
 

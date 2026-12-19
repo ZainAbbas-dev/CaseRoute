@@ -4,6 +4,7 @@ const { readSession } = require('./services/session');
 const { room, readOnly, validId, findMemberCase, messageScope, sendToMembers } = require('./services/communication');
 const registerCalls = require('./services/calls');
 const { callView } = registerCalls;
+const { userRoom, adminRoom } = require('./services/case-events');
 
 const messageFields = {
   id: true, caseId: true, text: true, senderId: true, recipientId: true, readAt: true, createdAt: true,
@@ -16,11 +17,14 @@ function registerChat(app, io) {
     try {
       const user = await readSession(socket.handshake.auth?.token);
       if (!user?.emailVerifiedAt) return next(new Error('Sign in and verify your email to use chat.'));
+      socket.data.identity = user;
       next();
     } catch { next(new Error('Chat authentication is unavailable.')); }
   });
 
   io.on('connection', (socket) => {
+    socket.join(userRoom(socket.data.identity.id));
+    if (socket.data.identity.role === 'ADMIN') socket.join(adminRoom);
     registerCalls(io, socket);
     const handle = (event, handler) => socket.on(event, async (payload, ack) => {
       if (typeof ack !== 'function') return;

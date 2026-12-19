@@ -8,9 +8,24 @@ const {
 } = require('../services/case-workflow');
 
 const router = express.Router();
+const { publishCaseChange } = require('../services/case-events');
 router.use(requireUser);
 const endpoint = (handler) => async (req, res, next) => {
-  try { await handler(req, res); }
+  try {
+    const mutation = req.method !== 'GET' && req.path !== '/assessment' &&
+      !(req.route.path === '/cases/:caseId/updates' && req.body?.kind === 'INTERNAL') && req.params.action !== 'screen';
+    let caseId = req.params.caseId ? id(req.params.caseId) : null;
+    let target;
+    if (mutation && req.params.requestId) {
+      target = await prisma.caseRequest.findUnique({ where: { id: id(req.params.requestId) }, select: { caseId: true, lawyerId: true } });
+      caseId = target?.caseId;
+    }
+    const before = mutation && caseId ? await prisma.case.findUnique({ where: { id: caseId }, select: { lawyerId: true } }) : null;
+    await handler(req, res);
+    if (mutation && res.statusCode < 400) await publishCaseChange(req.app.get('io'), caseId || res.locals.caseId,
+      [before?.lawyerId, target?.lawyerId,
+        req.route.path === '/cases/:caseId/requests' ? Number(req.body?.lawyerId) : null]);
+  }
   catch (error) {
     if (error instanceof WorkflowError) return res.status(error.status).json({ error: error.message });
     if (error.code === 'P2002') return res.status(409).json({ error: 'Another request is already open.' });
@@ -52,6 +67,7 @@ router.post('/cases', endpoint(async (req, res) => {
     }
     return item;
   });
+  res.locals.caseId = record.id;
   res.status(201).json(record);
 }));
 

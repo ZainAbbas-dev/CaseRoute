@@ -1,5 +1,7 @@
 "use client";
 
+import useCaseUpdates from "../../../lib/use-case-updates";
+
 import FieldLabel from "../../../components/field-label";
 
 import { useEffect, useState } from "react";
@@ -29,6 +31,7 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [records, setRecords] = useState({});
   const [errors, setErrors] = useState({});
+  const liveRevision = useCaseUpdates();
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(null);
   const [feedback, setFeedback] = useState(null);
@@ -55,7 +58,7 @@ export default function AdminDashboard() {
         });
     }
     return () => controller.abort();
-  }, [isAdmin, revision, router]);
+  }, [isAdmin, revision, router, liveRevision]);
 
   const refresh = () => setRevision((value) => value + 1);
 
@@ -222,11 +225,13 @@ export default function AdminDashboard() {
               : records.stats.lawyers.length === 0 ? <p>No lawyers have registered.</p> : (
                 <div className={styles.table}>
                   <table>
-                    <thead><tr><th scope="col">Lawyer</th><th scope="col">Rating</th><th scope="col">Strikes</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                    <thead><tr><th scope="col">Lawyer</th><th scope="col">Specialization</th><th scope="col">Experience</th><th scope="col">Rating</th><th scope="col">Strikes</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
                     <tbody>
                       {records.stats.lawyers.map((lawyer) => (
                         <tr key={lawyer.id}>
                           <td><strong>{lawyer.name}</strong><p>{lawyer.email}</p></td>
+                          <td>{lawyer.lawyerProfile?.specialization || "Not provided"}</td>
+                          <td>{lawyer.lawyerProfile?.experience ?? 0} years</td>
                           <td>{lawyer.lawyerProfile?.reviewCount ? lawyer.lawyerProfile.rating.toFixed(1) : "—"}</td>
                           <td>{lawyer.strikes} / 3</td>
                           <td><span className={`${styles.tag} ${lawyer.isBanned ? styles.warning : ""}`}>

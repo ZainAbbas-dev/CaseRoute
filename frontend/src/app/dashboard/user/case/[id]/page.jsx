@@ -1,5 +1,7 @@
 "use client";
 
+import useCaseUpdates from "../../../../../lib/use-case-updates";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -43,6 +45,7 @@ export default function CaseDetailsPage() {
   const { id } = useParams();
   const { user } = useAuthStore();
   const router = useRouter();
+  const liveRevision = useCaseUpdates(id);
   const [detail, setDetail] = useState(null);
   const [message, setMessage] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -78,7 +81,7 @@ export default function CaseDetailsPage() {
       controller.abort();
       window.removeEventListener("focus", load);
     };
-  }, [caseUrl, id, router, user, revision]);
+  }, [caseUrl, id, router, user, revision, liveRevision]);
 
   const resolved = ["RESOLVED", "CLOSED", "CANCELLED"].includes(detail?.status);
   const isLawyer = user?.role === "LAWYER";
@@ -99,6 +102,7 @@ export default function CaseDetailsPage() {
                 <div><dt>Lawyer</dt><dd>{lawyer || "Awaiting assignment"}</dd></div>
                 {detail.category && <div><dt>Matter type</dt><dd>{detail.category}</dd></div>}
                 {detail.urgency && <div><dt>Priority</dt><dd>{detail.urgency.toLowerCase()}</dd></div>}
+                <div><dt>Evidence ready</dt><dd>{detail._count?.documents ?? 0} scanned documents</dd></div>
               </dl>
               <p className="leading-7">{detail.description}</p>
             </section>

@@ -32,6 +32,22 @@ test('verified client, lawyer and administrator complete a case lifecycle throug
  users.push({...user,token:await createSession(user.id)});
  }
  const [client,lawyer,admin,outsider]=users;
+ const { io } = require('socket.io-client');
+ const live = new Map();
+ for (const user of users) {
+  const socket = io(base, { auth: { token: user.token }, reconnection: false });
+  const events = [];
+  socket.on('case_changed', event => events.push(event));
+  t.after(() => socket.disconnect());
+  await new Promise((resolve, reject) => { socket.once('connect', resolve); socket.once('connect_error', reject); });
+  live.set(user.id, events);
+ }
+ const expectChange = async (user, caseId, count=1) => {
+  for (let n=0;n<40 && live.get(user.id).filter(event=>event.caseId===caseId).length<count;n++) await new Promise(r=>setTimeout(r,25));
+  assert.ok(live.get(user.id).filter(event=>event.caseId===caseId).length>=count, 'Participant receives live case invalidation');
+  for (const event of live.get(user.id)) assert.deepEqual(Object.keys(event), ['caseId'], 'Events contain no private content');
+ };
+
  await db.lawyerProfile.create({data:{userId:lawyer.id,specialization:'Property',experience:12,location:'Lahore',jurisdiction:'Lahore',qualifications:'Test qualification',licenseNumber:'FIXTURE',available:true,barIdImageUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jM1sAAAAASUVORK5CYII='}});
  const call=async (route,user,method='GET',body) => {
  const response=await fetch(base+route,{method,headers:{authorization:'Bearer '+user.token,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
@@ -46,7 +62,11 @@ test('verified client, lawyer and administrator complete a case lifecycle throug
  const assessment=await call('/api/workflow/assessment',client,'POST',fields);assert.equal(assessment.status,200);
  const created=await call('/api/workflow/cases',client,'POST',{...fields,confirm:true,category:assessment.data.category});
  assert.equal(created.status,201);cases.push(created.data.id);const root='/api/workflow/cases/'+created.data.id;
+ await expectChange(client,created.data.id);
+ assert.equal(live.get(outsider.id).length,0,'Unrelated users receive no case events');
  assert.equal(created.data.status,'AWAITING_ASSIGNMENT');
+ assert.equal((await call('/api/workflow/cases/1.5/transition',client,'POST',{action:'submit'})).status,400);
+ assert.equal((await call('/api/workflow/cases/2147483648/transition',client,'POST',{action:'submit'})).status,400);
  assert.equal((await call(root,outsider)).status,404);
  assert.equal((await call('/api/admin/stats',client)).status,403);
  assert.equal((await call('/api/admin/stats',admin)).status,200);
@@ -62,22 +82,48 @@ test('verified client, lawyer and administrator complete a case lifecycle throug
  assert.equal((await call(requestRoot+'/accept',lawyer,'POST',{})).status,409);
  assert.equal((await call(requestRoot+'/screen',lawyer,'POST',{result:'CLEAR'})).status,200);
  assert.equal((await call(requestRoot+'/accept',lawyer,'POST',{})).status,200);
+ await expectChange(lawyer,created.data.id,2);
+ await expectChange(client,created.data.id,3);
+ live.get(client.id).length=0;
  const assigned=await call(root,client);assert.equal(assigned.data.record.status,'ASSIGNED');assert.equal(assigned.data.record.lawyerId,lawyer.id);
  for(const member of [client,lawyer]){const conversations=await call('/api/messages/conversations',member);assert.equal(conversations.status,200);assert.ok(conversations.data.some(item=>item.id===created.data.id));}
  assert.equal((await call('/api/messages/'+created.data.id,outsider)).status,403);
  assert.equal((await call(root+'/transition',client,'POST',{action:'start'})).status,409);
  assert.equal((await call(root+'/transition',lawyer,'POST',{action:'start'})).data.status,'IN_PROGRESS');
+ await expectChange(client,created.data.id);
+ live.get(client.id).length=0;
  assert.equal((await call(root+'/updates',lawyer,'POST',{kind:'INTERNAL',body:'Private fixture note'})).status,201);
+ await new Promise(resolve=>setTimeout(resolve,100));
+ assert.equal(live.get(client.id).length,0,'Private notes do not notify clients');
  assert.equal((await call(root+'/updates',lawyer,'POST',{kind:'PROGRESS',body:'Public fixture update'})).status,201);
+ await expectChange(client,created.data.id);
+ live.get(client.id).length=0;
  const visible=await call(root,client);assert.equal(visible.data.updates.some(entry=>entry.kind==='INTERNAL'),false);
  const milestone=await call(root+'/milestones',lawyer,'POST',{kind:'HEARING',title:'Fixture hearing',dueAt:'2027-01-20'});assert.equal(milestone.status,201);
  assert.equal((await call(root+'/milestones/'+milestone.data.id+'/complete',lawyer,'POST',{})).status,200);
+ await expectChange(client,created.data.id);
+ const dashboard=await call('/api/cases/user/'+client.id,client);
+ const card=dashboard.data.find(item=>item.id===created.data.id);
+ assert.equal(card.milestones[0].completedAt!==null,true);
+ assert.equal(card.updates[0].body,'Public fixture update');
+ assert.equal(card.updates.length,1);
  assert.equal((await call('/api/documents/case/'+created.data.id,outsider)).status,404);
  assert.equal((await call('/api/documents/case/'+created.data.id,client)).status,200);
  assert.equal((await call(root+'/transition',lawyer,'POST',{action:'resolve',reason:'Fixture settled'})).data.status,'RESOLVED');
  assert.equal((await call(root+'/transition',client,'POST',{action:'close'})).data.status,'CLOSED');
  assert.equal((await call(root+'/transition',admin,'POST',{action:'reopen',reason:'Fixture review'})).data.status,'IN_PROGRESS');
  assert.equal((await call(root+'/transition',admin,'POST',{action:'reassign',reason:'Fixture reassignment review'})).data.status,'AWAITING_ASSIGNMENT');
+ await expectChange(client,created.data.id);
+ assert.equal(live.get(outsider.id).length,0);
+ await expectChange(lawyer,created.data.id);
  const reassigned=await call(root,client);assert.equal(reassigned.data.record.lawyerId,null);
  assert.equal((await call('/api/messages/'+created.data.id,lawyer)).status,403);
+ await new Promise(resolve=>setTimeout(resolve,100));
+ live.get(client.id).length=0;
+ const { digest }=require('../services/session');
+ await db.session.delete({where:{id:digest(client.token)}});
+ assert.equal((await call(root,client)).status,401);
+ assert.equal((await call(root+'/transition',{...client,token:await createSession(client.id)},'POST',{action:'cancel',reason:'Revocation fixture'})).status,200);
+ await new Promise(resolve=>setTimeout(resolve,150));
+ assert.equal(live.get(client.id).length,0,'Revoked sessions receive no new events');
 });

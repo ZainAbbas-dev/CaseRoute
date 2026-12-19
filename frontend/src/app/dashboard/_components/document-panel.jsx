@@ -1,5 +1,7 @@
 "use client";
 
+import useCaseUpdates from "../../../lib/use-case-updates";
+
 import FieldLabel from "../../../components/field-label";
 
 import { useEffect, useState } from "react";
@@ -28,6 +30,7 @@ export async function downloadDocument(id) {
 }
 
 export default function DocumentPanel({ caseId, userId, readOnly }) {
+  const liveRevision = useCaseUpdates(caseId);
   const [files, setFiles] = useState(null);
   const [history, setHistory] = useState(null);
   const [error, setError] = useState("");
@@ -44,7 +47,7 @@ export default function DocumentPanel({ caseId, userId, readOnly }) {
         if (!controller.signal.aborted) setError(error.response?.data?.error || "Could not load documents.");
       });
     return () => controller.abort();
-  }, [base, caseId, revision]);
+  }, [base, caseId, revision, liveRevision]);
 
   async function upload(event) {
     event.preventDefault();

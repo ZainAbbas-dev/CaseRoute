@@ -6,6 +6,7 @@ const storage = require('../services/storage');
 const { requireUser } = require('../middleware/auth');
 
 const router = express.Router();
+const { publishCaseChange } = require('../services/case-events');
 const locked = ['RESOLVED', 'CLOSED', 'CANCELLED'];
 const metadata = { id: true, fileName: true, fileType: true, sizeBytes: true, category: true, description: true, storageState: true, createdAt: true, uploadedBy: true };
 const integer = (value) => /^\d+$/.test(value) && Number(value) > 0 && Number(value) <= 2147483647 ? Number(value) : 0;
@@ -103,6 +104,7 @@ router.post('/case/:caseId', loadCase, (req, res, next) => {
       }));
     }
     res.status(results.every((item) => item.storageState === 'UPLOAD_FAILED') ? 503 : 201).json(results);
+    await publishCaseChange(req.app.get('io'), req.documentCase.id);
   } catch (error) { next(error); }
 });
 
@@ -135,7 +137,7 @@ router.delete('/:documentId', async (req, res, next) => {
         where: { id: documentId, deletedAt: null, uploadedBy: userId,
           case: { ...whereMember(userId), status: { notIn: locked } },
           storageState: { not: 'UPLOADING' } },
-        select: { id: true, objectKey: true },
+        select: { id: true, objectKey: true, caseId: true },
       });
       if (!found) return null;
       const changed = await tx.document.updateMany({
@@ -154,6 +156,7 @@ router.delete('/:documentId', async (req, res, next) => {
       } catch { /* The maintenance command retries object removal. */ }
     }
     res.sendStatus(204);
+    await publishCaseChange(req.app.get('io'), document.caseId);
   } catch (error) { next(error); }
 });
 module.exports = router;

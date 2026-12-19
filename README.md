@@ -6,8 +6,8 @@
 
 *Streamlining the connection between clients and legal professionals through intelligent structuring and secure communication.*
 
-[![Next.js](https://img.shields.io/badge/Next.js-14-black?style=flat-square&logo=next.js)](https://nextjs.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-18+-339933?style=flat-square&logo=node.js)](https://nodejs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js)](https://nextjs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-24+-339933?style=flat-square&logo=node.js)](https://nodejs.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Latest-4169E1?style=flat-square&logo=postgresql)](https://www.postgresql.org/)
 [![Socket.io](https://img.shields.io/badge/Socket.io-Realtime-010101?style=flat-square&logo=socket.io)](https://socket.io/)
 [![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?style=flat-square&logo=prisma)](https://www.prisma.io/)
@@ -47,12 +47,12 @@ The platform bridges the gap between clients and legal professionals through thr
 
 | Feature | Description |
 |---|---|
-| 🔐 **Role-Based Registration** | Users can seamlessly sign up as Clients, Lawyers, or Admins, with secure Bcrypt hashing and automatic redirection to customized dashboards. |
+| 🔐 **Role-Based Registration** | Public signup supports Clients and Lawyers, with Bcrypt hashing, email verification and role dashboards. Administrators are provisioned through trusted operations. |
 | ⚖️ **Smart Case Submission** | Simulated AI logic analyzes case descriptions and automatically assigns legal categories and urgency flags. |
-| 🛡️ **Secure Document Vault** | High-capacity evidence hub for uploading (up to 50MB Base64), viewing, and deleting sensitive legal documents. |
+| 🛡️ **Secure Document Vault** | Private S3-compatible evidence storage, ClamAV scanning, participant-only access, preview, download and deletion. Up to five files per request, 10 MB each; legacy Base64 downloads remain supported. |
 | 🔄 **Algorithmic Matchmaking** | Dynamic ranking of lawyer profiles based on specialization, experience, and current case load. |
 | 💬 **Collaborative Workspace** | Real-time communication powered by Socket.io, featuring persistent message history between client and assigned lawyer. |
-| 📊 **Real-Time Timeline** | Visual roadmap tracking case progress from submission through lawyer assignment to evidence readiness. |
+| 📊 **Real-Time Timeline** | Live client dashboard and case roadmap: assignment, lifecycle status, public progress notes, milestones, hearings, deadlines and scanned evidence counts update through authenticated Socket.IO events without page reload. |
 | 🔒 **Role-Based Access** | Strict routing and fully customized dashboards for Clients, Lawyers, and System Admins. |
 
 ---
@@ -81,7 +81,7 @@ CaseRoute follows a decoupled **Client-Server** architecture optimized for real-
 
 - **Frontend (Next.js):** Handles role-based UI rendering, file uploads to the vault, and the dynamic case timeline via Tailwind CSS.
 - **Backend (Express):** Performs request validation, orchestrates the matchmaking algorithm, and manages WebSocket connections.
-- **AI Layer (Mock Service):** Utilizes asynchronous delays and structured JSON stubs to simulate external AI processing without API overhead.
+- **AI Layer (Mock Service):** Uses deterministic keyword and deadline classification with confidence and client category confirmation; this is a screening aid rather than a live AI model.
 - **Database (PostgreSQL via Neon):** Stores user metadata, raw case details, and manages relational data through Prisma ORM.
 
 ---
@@ -90,7 +90,7 @@ CaseRoute follows a decoupled **Client-Server** architecture optimized for real-
 
 | Component | Technology |
 |---|---|
-| **Frontend** | Next.js 14 (App Router), React, Tailwind CSS |
+| **Frontend** | Next.js 16 (App Router), React, Tailwind CSS |
 | **Backend** | Node.js, Express.js |
 | **Real-Time** | Socket.io |
 | **Database** | PostgreSQL, Prisma ORM |
@@ -104,40 +104,13 @@ CaseRoute follows a decoupled **Client-Server** architecture optimized for real-
 
 The application uses a relational schema fully managed by Prisma ORM:
 
-```sql
--- Core Tables Representation
-
-CREATE TABLE "User" (
-    "id"       SERIAL PRIMARY KEY,
-    "name"     TEXT NOT NULL,
-    "email"    TEXT UNIQUE NOT NULL,
-    "password" TEXT NOT NULL,
-    "role"     ENUM ('USER', 'LAWYER', 'ADMIN')
-);
-
-CREATE TABLE "Case" (
-    "id"          SERIAL PRIMARY KEY,
-    "title"       TEXT NOT NULL,
-    "description" TEXT NOT NULL,
-    "status"      ENUM ('PENDING', 'ASSIGNED', 'RESOLVED'),
-    "clientId"    INTEGER REFERENCES "User"("id"),
-    "lawyerId"    INTEGER REFERENCES "User"("id")
-);
-
-CREATE TABLE "Document" (
-    "id"       SERIAL PRIMARY KEY,
-    "fileName" TEXT NOT NULL,
-    "fileData" TEXT NOT NULL,   -- Base64 encoded string
-    "caseId"   INTEGER REFERENCES "Case"("id")
-);
-
-CREATE TABLE "Message" (
-    "id"       SERIAL PRIMARY KEY,
-    "text"     TEXT NOT NULL,
-    "caseId"   INTEGER REFERENCES "Case"("id"),
-    "senderId" INTEGER REFERENCES "User"("id")
-);
-```
+The authoritative schema is [backend/prisma/schema.prisma](backend/prisma/schema.prisma).
+It includes users and revocable sessions, lawyer profiles and verification records,
+cases and assignment requests, conflict screenings, status history, public/private
+updates, milestones, documents, messages, calls, audit logs and assistant history.
+Case states are Draft, Submitted, Under Assessment, Awaiting Assignment, Assigned,
+In Progress, On Hold, Resolved, Closed and Cancelled. New document bytes are stored
+in private object storage; PostgreSQL stores their metadata and access history.
 
 ---
 
@@ -208,9 +181,18 @@ The workflow endpoints require a verified session. Case contents are restricted 
 | POST | `/api/workflow/cases/:caseId/transition` | Apply an authorized case transition |
 | GET | `/api/admin/case-oversight` | Read recent case metadata and available admin actions |
 
-Run `npm test` in `backend` for the deterministic classification tests. Deployment and migration instructions are above.
+Run `npm test` in `backend` for unit and integration checks. Set a dedicated migrated `ASSISTANT_TEST_DATABASE_URL` to run all database-backed checks. Deployment and migration instructions are above.
 
 ---
+
+## Current feature audit
+
+See [the README feature and screenshot audit](docs/current-feature-audit.md) for
+screen mappings, live tracking behavior, verification and production service dependencies.
+The screenshots below are original design references. The current interface uses
+the requested cream, teal/light surfaces and black text, with expanded workflows.
+Their old “end-to-end encrypted” vault caption is not a current security claim:
+server-side scanning and private object storage are not end-to-end encryption.
 
 ## 📸 Screenshots
 
@@ -231,7 +213,7 @@ Run `npm test` in `backend` for the deterministic classification tests. Deployme
 - 🧠 **Live AI Integration** — Replace the mock architecture with live OpenAI or Gemini endpoints for advanced NLP-powered document summarization and case analysis.
 - 💳 **Payment Gateway** — Stripe integration for processing legal consultation fees securely.
 - 📹 **Video Consultations** — WebRTC implementation for secure, in-browser video meetings between clients and lawyers.
-- 📧 **Notification System** — Email and in-app alerts for case status changes, new messages, and lawyer assignments.
+- 📧 **Notification System** — A persistent notification center and case-change emails. Live case updates, chat events and unread message counts already exist; case-change emails are not implemented.
 - 🌍 **Multi-language Support** — Localization for broader accessibility across different jurisdictions.
 
 ---

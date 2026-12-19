@@ -1,5 +1,7 @@
 "use client";
 
+import useCaseUpdates from "../../../lib/use-case-updates";
+
 import { apiBase, authHeaders } from "../../../lib/api";
 
 import Link from "next/link";
@@ -13,6 +15,7 @@ import styles from "../_components/desk.module.css";
 export default function UserDashboard() {
   const { user } = useAuthStore();
   const router = useRouter();
+  const liveRevision = useCaseUpdates();
   const [cases, setCases] = useState([]);
   const [loadError, setLoadError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -25,21 +28,24 @@ export default function UserDashboard() {
       return;
     }
 
+    const controller = new AbortController();
     const fetchCases = async () => {
       try {
         const response = await axios.get(
-          `${apiBase}/api/cases/user/${user.id}`, { headers: authHeaders() },
+          `${apiBase}/api/cases/user/${user.id}`, { headers: authHeaders(), signal: controller.signal },
         );
         setCases(response.data);
+        setLoadError("");
       } catch (error) {
-        setLoadError(error.response?.data?.error || "Could not load your cases.");
+        if (!controller.signal.aborted) setLoadError(error.response?.data?.error || "Could not load your cases.");
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     };
 
     fetchCases();
-  }, [user, router]);
+    return () => controller.abort();
+  }, [user, router, liveRevision]);
 
   if (!user) return null;
 
@@ -81,6 +87,12 @@ export default function UserDashboard() {
                     <p className="text-sm text-black truncate max-w-xl">
                       {c.lawyer ? `Lawyer: ${c.lawyer.name}` : c.description}
                     </p>
+                    <p className="mt-3 text-sm">Milestones completed: {c.milestones?.filter(item => item.completedAt).length ?? 0} / {c.milestones?.length ?? 0}</p>
+                    {!!c.milestones?.length && <progress className="w-full mt-2 accent-brand-600" aria-label={`${c.title} milestones completed`}
+                      max={c.milestones.length} value={c.milestones.filter(item => item.completedAt).length} />}
+                    {c.milestones?.find(item => !item.completedAt) && <p className="text-sm mt-2">Next: {c.milestones.find(item => !item.completedAt).title} · {new Date(c.milestones.find(item => !item.completedAt).dueAt).toLocaleDateString()}</p>}
+                    {c.updates?.[0] && <p className="text-sm mt-2 whitespace-pre-wrap">Latest update: {c.updates[0].body}</p>}
+                    <p className="text-sm mt-2">Evidence ready: {c._count?.documents ?? 0} scanned documents</p>
                   </div>
 
                   <div className="flex flex-col items-end gap-2">

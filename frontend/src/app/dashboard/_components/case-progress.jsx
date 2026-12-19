@@ -1,5 +1,7 @@
 "use client";
 
+import useCaseUpdates from "../../../lib/use-case-updates";
+
 import FieldLabel from "../../../components/field-label";
 
 import { useEffect, useState } from "react";
@@ -17,6 +19,7 @@ const actionLabels = {
 const reasonRequired = ["resolve", "hold", "cancel"];
 
 export default function CaseProgress({ caseId, onChange, isLawyer }) {
+  const liveRevision = useCaseUpdates(caseId);
   const [model, setModel] = useState(null);
   const [matches, setMatches] = useState(null);
   const [error, setError] = useState("");
@@ -31,6 +34,8 @@ export default function CaseProgress({ caseId, onChange, isLawyer }) {
       try {
         const { data } = await axios.get(`${base}/cases/${caseId}`, options);
         setModel(data);
+        setError("");
+        if (data.record.status !== "AWAITING_ASSIGNMENT") setMatches(null);
         if (!isLawyer && data.record.status === "AWAITING_ASSIGNMENT") {
           const { data: ranked } = await axios.get(`${base}/cases/${caseId}/recommendations`, options);
           setMatches(ranked);
@@ -41,7 +46,7 @@ export default function CaseProgress({ caseId, onChange, isLawyer }) {
     }
     load();
     return () => controller.abort();
-  }, [base, caseId, revision, isLawyer]);
+  }, [base, caseId, revision, isLawyer, liveRevision]);
 
   async function send(path, data, method = "post") {
     if (busy) return false;

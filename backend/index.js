@@ -23,6 +23,7 @@ const io = new Server(server, {
   cors: { origin: allowedOrigin, methods: ['GET', 'POST'] },
   allowRequest: (req, callback) => allowedOrigin(req.headers.origin, callback),
 });
+app.set('io', io);
 
 app.disable('x-powered-by');
 app.use((req, res, next) => {
