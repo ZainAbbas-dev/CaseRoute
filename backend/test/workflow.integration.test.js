@@ -32,6 +32,18 @@ test('verified client, lawyer and administrator complete a case lifecycle throug
  users.push({...user,token:await createSession(user.id)});
  }
  const [client,lawyer,admin,outsider]=users;
+ const photo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jM1sAAAAASUVORK5CYII=';
+ for(const account of [client,admin]) {
+  const response=await fetch(base+'/api/auth/account',{method:'PATCH',headers:{authorization:'Bearer '+account.token,'content-type':'application/json'},body:JSON.stringify({name:account.name,avatar:photo,role:'ADMIN'})});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).user.avatar,photo);
+  const session=await fetch(base+'/api/auth/session',{headers:{authorization:'Bearer '+account.token}});
+  const saved=(await session.json()).user;
+  assert.equal(saved.avatar,photo);assert.equal(saved.role,account.role);
+  assert.equal((await db.user.findUnique({where:{id:account.id}})).avatar,photo);
+  const invalid=await fetch(base+'/api/auth/account',{method:'PATCH',headers:{authorization:'Bearer '+account.token,'content-type':'application/json'},body:JSON.stringify({name:account.name,avatar:'https://example.test/photo.svg'})});
+  assert.equal(invalid.status,400);
+ }
  const { io } = require('socket.io-client');
  const live = new Map();
  for (const user of users) {

@@ -16,6 +16,7 @@ model User {
   id            Int            @id @default(autoincrement())
   name          String
   email         String         @unique
+  avatar        String? @db.Text
   password      String
   role          Role           @default(USER)
   clientCases   Case[]         @relation("ClientCases")

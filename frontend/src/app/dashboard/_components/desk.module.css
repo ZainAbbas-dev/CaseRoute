@@ -108,3 +108,5 @@
 .chatMessage[data-own="true"] p { color:#fffefa; }
 .chatMessage time { display:block; margin-top:8px; font-size:.75rem; text-align:right; }
 .profile { max-width:680px; }
+
+.section[id] { scroll-margin-top: 160px; }

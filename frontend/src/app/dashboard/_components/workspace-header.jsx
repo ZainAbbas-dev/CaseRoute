@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import axios from "axios";
 import { apiBase, authHeaders } from "../../../lib/api";
@@ -83,7 +84,7 @@ export default function WorkspaceHeader({ messagesHref }) {
           })}
         </nav>
         <div className={styles.account}>
-          <Link prefetch={true} href="/dashboard/account" className={styles.avatar} title={name} aria-label="Account settings">{initials}</Link>
+          <Link prefetch={true} href="/dashboard/account" className={styles.avatar} title={name} aria-label="Account settings">{user.avatar ? <Image unoptimized src={user.avatar} alt="" width={36} height={36} /> : initials}</Link>
           <button type="button" className={styles.signOut} onClick={signOut}>
             <LogOut size={16} aria-hidden="true" />
             Sign out

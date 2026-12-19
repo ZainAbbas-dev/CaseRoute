@@ -11,7 +11,7 @@ const router = express.Router();
 
 // Keep account responses separate from password and recovery data.
 const accountFields = {
-  id: true, name: true, email: true, role: true, isVerified: true, strikes: true, emailVerifiedAt: true,
+  id: true, name: true, email: true, role: true, avatar: true, isVerified: true, strikes: true, emailVerifiedAt: true,
 };
 
 // REGISTER ROUTE
@@ -203,9 +203,13 @@ router.get('/session', requireSession, async (req, res, next) => {
 router.patch('/account', requireSession, async (req, res, next) => {
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   if (!validName(name)) return res.status(400).json({ error: 'Enter your full name using 2–120 characters.' });
+  const avatar = req.body?.avatar;
+  if (avatar !== undefined && avatar !== null && !require('../services/avatar').validAvatar(avatar)) {
+    return res.status(400).json({ error: 'Choose a valid PNG, JPEG or WebP photo, up to 1 MB.' });
+  }
   try {
     const user = await prisma.user.update({
-      where: { id: req.user.id }, data: { name }, select: accountFields,
+      where: { id: req.user.id }, data: { name, ...(avatar !== undefined ? { avatar } : {}) }, select: accountFields,
     });
     res.json({ user });
   } catch (error) { next(error); }

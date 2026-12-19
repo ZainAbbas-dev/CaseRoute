@@ -127,3 +127,21 @@ unapproved/suspended lawyer rejection, conflict rejection, concurrent requests
 (200/409), and resulting client status/history. The Chromium realtime regression
 now starts with an unassigned case and allocates it through the actual admin form
 before verifying live progress, offline recovery and reassignment.
+
+## Sticky workspace header and account photos
+
+The shared workspace header now sticks at the viewport top across client,
+lawyer and administrator routes, including analytics. Account settings support
+previewing, saving, changing and removing PNG/JPEG/WebP photos up to 1 MB.
+Photos are validated server-side by size, encoding, MIME and raster signatures,
+stored in the account avatar column, returned with authenticated account/session
+responses and rendered in the header. Existing avatars default to null.
+Migration 202611290006_account_avatar is additive.
+
+Verification: 34 backend tests passed, including raster validation and actual
+client/admin account save/session/database persistence; malformed images return
+400 and role fields cannot be changed through account settings. Lint and Next
+build passed. The dedicated PostgreSQL/Chromium regression verified all three
+roles at desktop/mobile widths after scrolling analytics, plus client/admin
+photo upload, header rendering, reload persistence and removal. This browser
+regression is included in the GitHub verification workflow.
