@@ -24,7 +24,7 @@ are historical; the current source and this audit describe this release.
 | signup.png | `/signup`: CaseRoute icon/name, professional placeholders, required markers, confirmation, client/lawyer roles and validation. |
 | login.png | `/login`: branded login, validation, forgot password and signup links. |
 | client-dashboard.png | `/dashboard/user`: case list/status/date, details/chat links; now also public progress, completed/total milestones, next tracked date and scanned evidence count. |
-| new-case.png | `/dashboard/user/new-case`: title/description, draft submission, assessment and category confirmation; expanded location/jurisdiction/opposing-party/date fields. |
+| new-case.png | `/dashboard/user/new-case`: title, category choice visible before assessment, description, draft submission and assessment; suggested category appears for review and can be changed before submission. Location/jurisdiction/opposing-party/date fields extend the original design. |
 | case-details.png | `/dashboard/user/case/:id` and lawyer case workspace: status roadmap, description, lawyer, documents, chat entry, timeline, milestones and public/private updates. Scanned evidence readiness is counted separately from lifecycle status. |
 | lawyer-dashboard.png | `/dashboard/lawyer`: assigned cases, incoming requests, conflict screening, profile link and eligibility. Requests replace unrestricted direct assignment to enforce client selection and conflict clearance. |
 | lawyer-profile.png | `/dashboard/lawyer/profile`: photo, specialization, experience, city, qualifications, license, jurisdiction, biography, availability and credential image. |

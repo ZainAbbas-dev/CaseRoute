@@ -91,7 +91,7 @@ export default function UserDashboard() {
                     {!!c.milestones?.length && <progress className="w-full mt-2 accent-brand-600" aria-label={`${c.title} milestones completed`}
                       max={c.milestones.length} value={c.milestones.filter(item => item.completedAt).length} />}
                     {c.milestones?.find(item => !item.completedAt) && <p className="text-sm mt-2">Next: {c.milestones.find(item => !item.completedAt).title} · {new Date(c.milestones.find(item => !item.completedAt).dueAt).toLocaleDateString()}</p>}
-                    {c.updates?.[0] && <p className="text-sm mt-2 whitespace-pre-wrap">Latest update: {c.updates[0].body}</p>}
+                    <p className="text-sm mt-2 whitespace-pre-wrap">{c.updates?.[0] ? <>Latest case update: {c.updates[0].body}</> : "No progress update posted yet."}</p>
                     <p className="text-sm mt-2">Evidence ready: {c._count?.documents ?? 0} scanned documents</p>
                   </div>
 

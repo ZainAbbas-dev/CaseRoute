@@ -13,6 +13,7 @@ export default function NewCasePage() {
   const router = useRouter();
   const [review, setReview] = useState(null);
   const [category, setCategory] = useState("");
+  const [categories, setCategories] = useState(["CIVIL", "CRIMINAL", "FAMILY", "PROPERTY", "CORPORATE", "EMPLOYMENT", "CONSUMER"]);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,6 +39,7 @@ export default function NewCasePage() {
         const { data } = await axios.post(`${apiBase}/api/workflow/assessment`, details, options);
         setDraft(details);
         setCategory(data.category);
+        setCategories(data.categories);
         setReview(data);
       }
     } catch (error) {
@@ -57,6 +59,12 @@ export default function NewCasePage() {
             <div hidden={!!review}>
               <fieldset className={styles.form} disabled={!!review || busy}>
                 <label className={styles.field}><FieldLabel>Case title</FieldLabel> <input name="title" required maxLength={160} placeholder="Enter a concise title for your legal matter" /></label>
+                <label className={styles.field}><FieldLabel>Case category</FieldLabel>
+                  <select required value={category} onChange={(event) => setCategory(event.target.value)}>
+                    <option value="">Choose the category that best fits your case</option>
+                    {categories.map((name) => <option key={name} value={name}>{name.toLowerCase()}</option>)}
+                  </select>
+                </label>
                 <label className={styles.field}><FieldLabel>Case description</FieldLabel> <textarea name="description" placeholder="Describe what happened, who is involved, and the outcome you seek" required maxLength={10000} rows={5} /></label>
                 <div className={styles.grid}>
                   <label className={styles.field}><FieldLabel>City or location</FieldLabel> <input name="location" placeholder="Enter the city or location" required maxLength={100} /></label>
@@ -70,9 +78,9 @@ export default function NewCasePage() {
             {review && (
               <div className={styles.form}>
                 <h2>Review your assessment</h2>
-                <p>Rule-based confidence: {review.confidence.toLowerCase()} · Urgency: {review.urgency.toLowerCase()}. This is a screening estimate, not legal advice.</p>
+                <p>Suggested category: <strong>{review.category.toLowerCase()}</strong>. Rule-based confidence: {review.confidence.toLowerCase()} · Urgency: {review.urgency.toLowerCase()}. This is a screening estimate, not legal advice.</p>
                 <label className={styles.field}><FieldLabel>Case category</FieldLabel>
-                  <select required value={category} onChange={(event) => setCategory(event.target.value)}>
+                  <select required value={category || review.category} onChange={(event) => setCategory(event.target.value)}>
                     {review.categories.map((name) => <option key={name} value={name}>{name.toLowerCase()}</option>)}
                   </select>
                 </label>
