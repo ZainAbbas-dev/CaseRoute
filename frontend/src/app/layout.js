@@ -1,19 +1,23 @@
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
+import { Public_Sans, Source_Serif_4 } from "next/font/google";
+import { ToastProvider } from "../components/ui/toast";
 import "./globals.css";
 
+const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans", display: "swap" });
+const sourceSerif = Source_Serif_4({ subsets: ["latin"], variable: "--font-source-serif", display: "swap", weight: ["600"] });
+
 export const metadata = {
-  title: "CaseRoute",
-  description: "Manage your legal cases, documents, and messages.",
+  title: { default: "CaseRoute", template: "%s · CaseRoute" },
+  description: "Describe your legal matter, get matched with a verified lawyer, and follow your case from submission to closure.",
 };
+
+export const viewport = { themeColor: "#0F4C45" };
 
 export default function RootLayout({ children }) {
   return (
-    <html
-      lang="en"
-      className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${publicSans.variable} ${sourceSerif.variable}`}>
+      <body className="min-h-svh bg-page font-sans text-ink antialiased">
+        <ToastProvider>{children}</ToastProvider>
+      </body>
     </html>
   );
 }
