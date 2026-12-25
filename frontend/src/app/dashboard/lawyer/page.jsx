@@ -1,161 +1,113 @@
 "use client";
 
-import ContentPlaceholder from "../../../components/content-placeholder";
-
-import useCaseUpdates from "../../../lib/use-case-updates";
-
-import FieldLabel from "../../../components/field-label";
-
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import axios from "axios";
-import { apiBase, authHeaders } from "../../../lib/api";
+import { ArrowRight, Briefcase, CalendarDays, Inbox } from "lucide-react";
 import useAuthStore from "../../../store/useAuthStore";
-import WorkspaceHeader from "../_components/workspace-header";
-import { statusLabel } from "../_components/case-progress";
-import styles from "../_components/desk.module.css";
+import useResource from "../../../lib/use-resource";
+import { humanize } from "../../../lib/case-status.mjs";
+import { formatDate, formatDateTime, isSameDay, relativeDays, withinDays } from "../../../lib/format";
+import { Badge, ButtonLink, EmptyState, ErrorState, PageHeader, Panel, Skeleton, Stat, StatusBadge } from "../../../components/ui";
+import VerificationNotice from "./_components/verification-notice";
+import styles from "../_components/case.module.css";
+import dash from "../_components/dashboard.module.css";
 
-const verificationLabels = {
-  approved: "Credentials approved by a CaseRoute administrator",
-  pending: "Account under review",
-  rejected: "Verification declined",
-  suspended: "Profile suspended",
-};
+const activeStatuses = ["ASSIGNED", "IN_PROGRESS", "ON_HOLD"];
 
 export default function LawyerDashboard() {
   const user = useAuthStore((state) => state.user);
-  const liveRevision = useCaseUpdates();
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [screeningDecisions, setScreeningDecisions] = useState({});
-  const [revision, setRevision] = useState(0);
-  const refresh = () => setRevision((value) => value + 1);
+  const cases = useResource(user ? `/api/cases/single/lawyer/${user.id}` : null, { fallback: "Could not load your cases.", refreshOnFocus: true });
+  const requests = useResource("/api/workflow/requests/incoming", { refreshOnFocus: true });
+  const verification = useResource("/api/lawyer/verification", { live: false });
+  const reports = useResource("/api/analytics?days=365");
 
-  useEffect(() => {
-    if (user?.role !== "LAWYER") return;
-    const controller = new AbortController();
-    async function load() {
-      const options = { signal: controller.signal, headers: authHeaders() };
-      try {
-        const [cases, incoming, verification] = await Promise.all([
-          axios.get(`${apiBase}/api/cases/single/lawyer/${user.id}`, options),
-          axios.get(`${apiBase}/api/workflow/requests/incoming`, options),
-          axios.get(`${apiBase}/api/lawyer/verification`, options),
-        ]);
-        if (!controller.signal.aborted) {
-          setData({ cases: cases.data, incoming: incoming.data, verification: verification.data });
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) setError(error.response?.data?.error || "Could not load the lawyer workspace.");
-      }
-    }
-    load();
-    const focus = () => setRevision((value) => value + 1);
-    window.addEventListener("focus", focus);
-    return () => { controller.abort(); window.removeEventListener("focus", focus); };
-  }, [user?.id, user?.role, revision, liveRevision]);
-
-  async function submit(requestId, action, body = {}) {
-    setError("");
-    setBusy(true);
-    try {
-      await axios.post(`${apiBase}/api/workflow/requests/${requestId}/${action}`, body, { headers: authHeaders() });
-      refresh();
-    } catch (error) {
-      setError(error.response?.data?.error || "Could not complete this request.");
-    } finally { setBusy(false); }
-  }
-
-  const active = data?.cases.filter((item) => ["ASSIGNED", "IN_PROGRESS", "ON_HOLD"].includes(item.status)) ?? [];
-  const history = data?.cases.filter((item) => ["RESOLVED", "CLOSED"].includes(item.status)) ?? [];
-  const requests = data?.incoming ?? [];
+  const active = (cases.data ?? []).filter((item) => activeStatuses.includes(item.status));
+  const pending = (requests.data ?? []).filter((item) => item.status === "PENDING");
+  const upcoming = reports.data?.tables.upcoming ?? [];
+  const today = upcoming.filter((item) => isSameDay(item.dueAt));
+  const deadlines = upcoming.filter((item) => item.kind === "DEADLINE" && withinDays(item.dueAt, 14));
 
   return (
     <>
-      <WorkspaceHeader />
-      <main className={styles.desk}>
-        <div className={styles.hero}>
-          <div><h1>Lawyer dashboard</h1><p>Review incoming requests and manage assigned cases.</p></div>
-          <Link prefetch={true} className={styles.heroLink} href="/dashboard/lawyer/profile">Edit professional profile</Link>
+      <PageHeader title="Lawyer dashboard" description={`Welcome back, ${user?.name}. Here is what needs your attention today.`}
+        actions={<ButtonLink href="/dashboard/lawyer/requests" icon={Inbox}>Review case requests</ButtonLink>} />
+      <div className={dash.stack}>
+        <VerificationNotice verification={verification.data} />
+        <div className={dash.stats}>
+          <Stat label="Active cases" value={cases.data ? active.length : "—"} href="/dashboard/lawyer/cases" />
+          <Stat label="Requests waiting" value={requests.data ? pending.length : "—"} href="/dashboard/lawyer/requests" />
+          <Stat label="Today's hearings and deadlines" value={reports.data ? today.length : "—"} href="/dashboard/lawyer/calendar" />
+          <Stat label="Deadlines in the next 14 days" value={reports.data ? deadlines.length : "—"} href="/dashboard/lawyer/calendar" />
         </div>
-        <dl className={styles.metrics}>
-          <div className={styles.metric}><dt>Active cases</dt><dd>{data ? active.length : "—"}</dd></div>
-          <div className={styles.metric}><dt>Open requests</dt><dd>{data ? requests.filter((item) => item.status === "PENDING").length : "—"}</dd></div>
-          <div className={styles.metric}><dt>Resolved and closed</dt><dd>{data ? history.length : "—"}</dd></div>
-        </dl>
-        {error && <div className={`${styles.notice} ${styles.error}`} role="alert">{error}
-          <button type="button" className={styles.secondary} onClick={() => { setError(""); refresh(); }}>Refresh</button>
-        </div>}
-        {data && (
-          <div className={styles.notice} role="status">
-            <strong>{verificationLabels[data.verification.status] || "Verification unavailable"}</strong>
-            {data.verification.review?.reason && <span>{data.verification.review.reason}</span>}
-            {["pending", "rejected", "suspended"].includes(data.verification.status) && (
-              <Link prefetch={true} className={styles.secondary} href="/dashboard/lawyer/profile">Manage credentials</Link>
-            )}
-          </div>
-        )}
-        <div className={styles.sections}>
-          <section id="requests" className={styles.section} aria-labelledby="requests-title">
-            <div className={styles.headerRow}><h2 id="requests-title">Incoming case requests</h2>
-              <button type="button" className={styles.secondary} onClick={refresh}>Refresh requests</button>
-            </div>
-            {!data ? <ContentPlaceholder /> : requests.length === 0 ? <p>No case requests yet.</p> : (
-              <ul className={styles.grid}>{requests.map((request) => (
-                <li className={styles.card} key={request.id}>
-                  <h3>{request.case.title}</h3>
-                  <p className="capitalize">{statusLabel(request.status)} · {request.case.jurisdiction}</p>
-                  {request.reason && <p>{request.reason}</p>}
-                  {request.status === "PENDING" && (
-                    <>
-                      <p>Opposing parties: {request.case.opposingParties.join(", ") || "None provided"}</p>
-                      {request.screening && <p>Screening: {statusLabel(request.screening.result)}. {request.screening.potentialMatch ? "A potential match needs review." : "No automated match was found."}</p>}
-                      <p>Check for conflicts yourself. Automated screening cannot establish that no conflict exists.</p>
-                      <button type="button" className={styles.secondary} disabled={busy} onClick={() => submit(request.id, "screen", { result: "PENDING" })}>Run conflict screening</button>
-                      {request.screening && (
-                        <form className={styles.form} onSubmit={(event) => {
-                          event.preventDefault();
-                          submit(request.id, "screen", Object.fromEntries(new FormData(event.currentTarget)));
-                        }}>
-                          <label className={styles.field}><FieldLabel>Screening decision</FieldLabel>
-                            <select required name="result" value={screeningDecisions[request.id] || "CLEAR"} onChange={(event) => setScreeningDecisions((previous) => ({ ...previous, [request.id]: event.target.value }))}><option value="CLEAR">Explicitly clear conflicts</option><option value="CONFLICT">Record unresolved conflict</option></select>
-                          </label>
-                          <label className={styles.field}><FieldLabel required={request.screening.potentialMatch || screeningDecisions[request.id] === "CONFLICT"}>Screening notes</FieldLabel> <textarea required={request.screening.potentialMatch || screeningDecisions[request.id] === "CONFLICT"} name="notes" maxLength={2000} /></label>
-                          <button className={styles.secondary} disabled={busy}>Save screening decision</button>
-                        </form>
-                      )}
-                      <div className={styles.actions}>
-                        <button type="button" className={styles.button} disabled={busy || request.screening?.result !== "CLEAR"} onClick={() => submit(request.id, "accept")}>Accept request</button>
-                        <button type="button" className={styles.danger} disabled={busy} onClick={() => submit(request.id, "decline")}>Decline request</button>
-                      </div>
-                    </>
-                  )}
-                </li>
-              ))}</ul>
-            )}
-          </section>
-          <CaseGroup title="Your Active Cases" items={active} loaded={!!data} />
-          <CaseGroup title="Resolved and closed cases" items={history} loaded={!!data} />
-        </div>
-      </main>
-    </>
-  );
-}
 
-function CaseGroup({ title, items, loaded }) {
-  return (
-    <section className={styles.section} aria-label={title}>
-      <h2>{title}</h2>
-      {!loaded ? <ContentPlaceholder /> : items.length === 0 ? <p>No cases in this group.</p> : (
-        <ul>{items.map((item) => <li className={styles.row} key={item.id}>
-          <div><h3>{item.title}</h3><p className="capitalize">{statusLabel(item.status)} · {item.user?.name || "Client"}</p></div>
-          <div className={styles.actions}>
-            <Link prefetch={true} className={styles.secondary} href={`/dashboard/lawyer/case/${item.id}`}>Case details</Link>
-            <Link prefetch={true} className={styles.secondary} href={`/dashboard/chat/${item.id}`}>Open chat</Link>
+        <div className={dash.columns}>
+          <div className={dash.stack}>
+            <Panel title="Today's schedule" actions={<Link className="text-link text-sm" href="/dashboard/lawyer/calendar">Open calendar</Link>}>
+              {reports.error ? <p className={styles.meta}>Your schedule is unavailable right now.</p> : !reports.data ? <Skeleton lines={2} /> : today.length === 0 ? (
+                <p className={styles.meta}>Nothing scheduled today.{upcoming[0] && <> Your next date is <strong>{upcoming[0].title}</strong> on {formatDate(upcoming[0].dueAt)}.</>}</p>
+              ) : (
+                <ul className={dash.dates}>
+                  {today.map((item) => (
+                    <li key={item.id}>
+                      <Badge tone={item.kind === "HEARING" ? "info" : "warning"}>{item.kind === "HEARING" ? "Hearing" : "Deadline"}</Badge>
+                      <Link className={styles.caseLink} href={`/dashboard/lawyer/case/${item.caseId}`}>{item.title}</Link>
+                      <p className={styles.meta}>{formatDateTime(item.dueAt)} · Case {item.caseId}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title="New case requests" actions={pending.length > 0 && <Link className="text-link text-sm" href="/dashboard/lawyer/requests">Review all</Link>}>
+              {requests.error ? <p className={styles.meta}>Case requests are unavailable right now.</p> : !requests.data ? <Skeleton lines={2} /> : pending.length === 0 ? (
+                <p className={styles.meta}>No requests are waiting for you.</p>
+              ) : (
+                <ul className={dash.todo}>
+                  {pending.slice(0, 4).map((request) => (
+                    <li key={request.id}>
+                      <div><strong className="break-words">{request.case.title}</strong>
+                        <p className={styles.meta}>{humanize(request.case.category) || "Category not set"} · {request.case.jurisdiction} · {request.screening?.result === "CLEAR" ? "Screening cleared" : "Needs conflict screening"}</p></div>
+                      <ButtonLink href="/dashboard/lawyer/requests" variant="secondary" size="small" icon={ArrowRight}>Review</ButtonLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+
+            <Panel title="Active cases" flush actions={<Link className="text-link text-sm" href="/dashboard/lawyer/cases">View all cases</Link>}>
+              {cases.error ? <div className="p-4"><ErrorState message={cases.error} onRetry={cases.reload} /></div> : cases.loading ? <div className="p-4"><Skeleton lines={4} /></div> : active.length === 0 ? (
+                <EmptyState compact icon={Briefcase} title="No active cases">Cases you accept appear here.</EmptyState>
+              ) : (
+                <ul className={styles.rows}>
+                  {active.slice(0, 6).map((item) => (
+                    <li key={item.id} className={styles.row}>
+                      <div className="min-w-0">
+                        <Link className={styles.caseLink} href={`/dashboard/lawyer/case/${item.id}`}>{item.title}</Link>
+                        <p className={styles.meta}>{item.user?.name || "Client"} · Case {item.id}</p>
+                      </div>
+                      <StatusBadge status={item.status} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
           </div>
-        </li>)}</ul>
-      )}
-    </section>
+
+          <Panel title="Upcoming deadlines" actions={<Link className="text-link text-sm" href="/dashboard/lawyer/calendar">See all</Link>}>
+            {reports.error ? <p className={styles.meta}>Deadlines are unavailable right now.</p> : !reports.data ? <Skeleton lines={3} /> : deadlines.length === 0 ? (
+              <EmptyState compact icon={CalendarDays} title="No deadlines in the next 14 days">Add deadlines from a case&apos;s overview.</EmptyState>
+            ) : (
+              <ul className={dash.dates}>
+                {deadlines.slice(0, 6).map((item) => (
+                  <li key={item.id}>
+                    <Link className={styles.caseLink} href={`/dashboard/lawyer/case/${item.caseId}`}>{item.title}</Link>
+                    <p className={styles.meta}>{formatDate(item.dueAt)} · {relativeDays(item.dueAt)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+        </div>
+      </div>
+    </>
   );
 }
