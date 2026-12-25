@@ -142,7 +142,7 @@ select.control { appearance: none; padding-right: 40px; background-image: linear
 
 /* ---------- Dialog ---------- */
 .dialog { width: min(520px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--cr-border); border-radius: var(--cr-radius-panel); background: var(--cr-surface); color: var(--cr-text); box-shadow: var(--cr-shadow-overlay); }
-.dialog::backdrop { background: rgb(22 33 31 / .45); }
+.dialog::backdrop { background: var(--cr-scrim); }
 .dialogBody { padding: var(--cr-space-6); display: grid; gap: var(--cr-space-3); }
 .dialogBody h2 { font-size: 22px; font-weight: 700; }
 .dialogBody p { color: var(--cr-muted); }

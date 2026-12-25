@@ -46,10 +46,14 @@
   --cr-measure: 70ch;
   --cr-radius-control: 6px;
   --cr-radius-panel: 10px;
+  --cr-scrim: rgb(22 33 31 / .45);
   --cr-shadow-overlay: 0 12px 32px rgb(22 33 31 / 0.16), 0 2px 6px rgb(22 33 31 / 0.08);
   --cr-sidebar-width: 248px;
   --cr-topbar-height: 60px;
 }
+
+/* ::backdrop does not inherit custom properties in every browser. */
+::backdrop { --cr-scrim: rgb(22 33 31 / .45); }
 
 @theme inline {
   /* Remove Tailwind's default palette so only tokens can be used. */

@@ -35,7 +35,7 @@
   .sidebar { width: min(300px, 85vw); transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility .2s; box-shadow: var(--cr-shadow-overlay); }
   .sidebar[data-open] { transform: none; visibility: visible; }
   .closeDrawer { display: grid; }
-  .backdrop { display: block; position: fixed; inset: 0; z-index: 45; background: rgb(22 33 31 / .45); }
+  .backdrop { display: block; position: fixed; inset: 0; z-index: 45; background: var(--cr-scrim); }
   .main { margin-left: 0; }
   .menuButton { display: grid; }
   .topbar { padding: 0 var(--cr-space-4); }
