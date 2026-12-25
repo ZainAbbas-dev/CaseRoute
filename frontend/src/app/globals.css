@@ -1,47 +1,156 @@
 @import "tailwindcss";
 
+/*
+ * CaseRoute design tokens. Every colour, size and radius used by the
+ * interface comes from here. Components must not hard-code colours.
+ */
 :root {
-  --ui-brand-50: #effbfc;
-  --ui-brand-100: #dcf3f5;
-  --ui-brand-200: #b5e5eb;
-  --ui-brand-300: #7dcdd8;
-  --ui-brand-400: #38afc1;
-  --ui-brand-500: #1093a6;
-  --ui-brand-600: #087f92;
-  --ui-brand-700: #086b7a;
-  --ui-brand-800: #075563;
-  --ui-brand-900: #063e49;
-  --ui-brand-950: #032a33;
-  --ui-dashboard-surface: #e7f3f5;
-  --background: #f0ebe0;
-  --foreground: #000;
+  /* Brand and surfaces */
+  --cr-primary: #0F4C45;
+  --cr-primary-hover: #0B3933;
+  --cr-primary-tint: #E4EFED;
+  --cr-page: #F6F8F7;
+  --cr-surface: #FFFFFF;
+  --cr-text: #16211F;
+  --cr-muted: #5A6865;
+  --cr-border: #DCE3E1;
+  --cr-border-strong: #82918E; /* input outlines, 3:1 on white */
+  --cr-on-primary: #FFFFFF;
+
+  /* Status: use only for status, always with a text label */
+  --cr-success: #1E7B4F;
+  --cr-success-tint: #E5F2EB;
+  --cr-warning: #9A6200;
+  --cr-warning-tint: #FBF1DF;
+  --cr-danger: #B3261E;
+  --cr-danger-tint: #FBEAE8;
+  --cr-info: #1F5FA8;
+  --cr-info-tint: #E7EFF8;
+
+  /* Focus ring */
+  --cr-focus: #1F5FA8;
+
+  /* Spacing scale (4, 8, 12, 16, 24, 32, 48, 64, 96) */
+  --cr-space-1: 4px;
+  --cr-space-2: 8px;
+  --cr-space-3: 12px;
+  --cr-space-4: 16px;
+  --cr-space-6: 24px;
+  --cr-space-8: 32px;
+  --cr-space-12: 48px;
+  --cr-space-16: 64px;
+  --cr-space-24: 96px;
+
+  /* Layout */
+  --cr-content-max: 1200px;
+  --cr-measure: 70ch;
+  --cr-radius-control: 6px;
+  --cr-radius-panel: 10px;
+  --cr-shadow-overlay: 0 12px 32px rgb(22 33 31 / 0.16), 0 2px 6px rgb(22 33 31 / 0.08);
+  --cr-sidebar-width: 248px;
+  --cr-topbar-height: 60px;
 }
 
 @theme inline {
-  --color-dashboard-surface: var(--ui-dashboard-surface);
-  --color-brand-50: var(--ui-brand-50);
-  --color-brand-100: var(--ui-brand-100);
-  --color-brand-200: var(--ui-brand-200);
-  --color-brand-300: var(--ui-brand-300);
-  --color-brand-400: var(--ui-brand-400);
-  --color-brand-500: var(--ui-brand-500);
-  --color-brand-600: var(--ui-brand-600);
-  --color-brand-700: var(--ui-brand-700);
-  --color-brand-800: var(--ui-brand-800);
-  --color-brand-900: var(--ui-brand-900);
-  --color-brand-950: var(--ui-brand-950);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Remove Tailwind's default palette so only tokens can be used. */
+  --color-*: initial;
+  --color-primary: var(--cr-primary);
+  --color-primary-hover: var(--cr-primary-hover);
+  --color-primary-tint: var(--cr-primary-tint);
+  --color-page: var(--cr-page);
+  --color-surface: var(--cr-surface);
+  --color-ink: var(--cr-text);
+  --color-muted: var(--cr-muted);
+  --color-border: var(--cr-border);
+  --color-border-strong: var(--cr-border-strong);
+  --color-on-primary: var(--cr-on-primary);
+  --color-success: var(--cr-success);
+  --color-success-tint: var(--cr-success-tint);
+  --color-warning: var(--cr-warning);
+  --color-warning-tint: var(--cr-warning-tint);
+  --color-danger: var(--cr-danger);
+  --color-danger-tint: var(--cr-danger-tint);
+  --color-info: var(--cr-info);
+  --color-info-tint: var(--cr-info-tint);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
+
+  /* Type scale: 14, 16, 18, 22, 28, 36, 48 */
+  --text-sm: 14px;
+  --text-sm--line-height: 1.45;
+  --text-base: 16px;
+  --text-base--line-height: 1.5;
+  --text-lg: 18px;
+  --text-lg--line-height: 1.5;
+  --text-xl: 22px;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 36px;
+  --text-3xl--line-height: 1.15;
+  --text-4xl: 48px;
+  --text-4xl--line-height: 1.1;
+
+  --radius-control: var(--cr-radius-control);
+  --radius-panel: var(--cr-radius-panel);
+  --shadow-overlay: var(--cr-shadow-overlay);
+  --container-content: var(--cr-content-max);
+  --container-measure: var(--cr-measure);
 }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, sans-serif;
+  margin: 0;
+  background: var(--cr-page);
+  color: var(--cr-text);
+  font-family: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
-.required-marker { color: #dc2626; font-weight: 700; }
+h1, h2, h3, h4 { color: var(--cr-text); text-wrap: balance; }
+p { text-wrap: pretty; }
 
+a { color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--cr-focus);
+  outline-offset: 2px;
+}
+
+::selection { background: var(--cr-primary-tint); }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.skip-link {
+  position: absolute; left: var(--cr-space-4); top: -100px; z-index: 100;
+  padding: var(--cr-space-2) var(--cr-space-4); border-radius: var(--cr-radius-control);
+  background: var(--cr-primary); color: var(--cr-on-primary); font-weight: 600;
+}
+.skip-link:focus { top: var(--cr-space-3); }
+
+/* Text link inside prose */
+.text-link { color: var(--cr-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.text-link:hover { color: var(--cr-primary-hover); }
+
+/* Required field marker */
+.required-marker { color: var(--cr-danger); font-weight: 700; }
 .required-marker::after { content: " *"; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
