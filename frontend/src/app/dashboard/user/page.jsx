@@ -10,6 +10,7 @@ import { Badge, ButtonLink, EmptyState, ErrorState, PageHeader, Panel, Skeleton,
 import { ClientCaseCard } from "../_components/case-card";
 import styles from "../_components/case.module.css";
 import dash from "../_components/dashboard.module.css";
+import CaseLink from "../_components/case-link";
 
 export default function ClientDashboard() {
   const user = useAuthStore((state) => state.user);
@@ -78,7 +79,7 @@ export default function ClientDashboard() {
                   {upcoming.slice(0, 4).map((item) => (
                     <li key={item.id}>
                       <Badge tone={item.kind === "HEARING" ? "info" : "warning"}>{item.kind === "HEARING" ? "Hearing" : "Deadline"}</Badge>
-                      <Link className={styles.caseLink} href={`/dashboard/user/case/${item.caseId}`}>{item.title}</Link>
+                      <CaseLink caseId={item.caseId} className={styles.caseLink} href={`/dashboard/user/case/${item.caseId}`}>{item.title}</CaseLink>
                       <p className={styles.meta}>{formatDate(item.dueAt)} · {relativeDays(item.dueAt)}</p>
                     </li>
                   ))}

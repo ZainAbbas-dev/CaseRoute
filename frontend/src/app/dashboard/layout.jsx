@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import axios from "axios";
 import useAuthStore from "../../store/useAuthStore";
@@ -28,6 +28,18 @@ export default function DashboardLayout({ children }) {
   const destination = verifiedUser ? dashboardDestination(verifiedUser, path) : null;
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  // Read the path through a ref: the session is checked once per sign-in (and when
+  // the tab regains focus), not on every page change. The API still checks
+  // permissions on every request, and role routing below runs on each navigation.
+  const pathRef = useRef(path);
+  useEffect(() => { pathRef.current = path; }, [path]);
+
+  useEffect(() => {
+    if (!token) return;
+    const recheck = () => setRetry((value) => value + 1);
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, [token]);
 
   useEffect(() => {
     if (!token) {
@@ -40,7 +52,7 @@ export default function DashboardLayout({ children }) {
     })
       .then(({ data: { user } }) => {
         if (controller.signal.aborted) return;
-        const next = dashboardDestination(user, path);
+        const next = dashboardDestination(user, pathRef.current);
         if (next === "/login" || next === "/verify-email") {
           setVerifiedSession(null);
           router.replace(next);
@@ -60,7 +72,7 @@ export default function DashboardLayout({ children }) {
         } else setError("Could not check your session.");
       });
     return () => controller.abort();
-  }, [path, retry, router, token]);
+  }, [retry, router, token]);
 
   useEffect(() => {
     if (destination) router.replace(destination);

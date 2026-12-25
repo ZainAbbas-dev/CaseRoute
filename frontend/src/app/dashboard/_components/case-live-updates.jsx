@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
 import { apiBase } from "../../../lib/api";
-import { clearSnapshots } from "../../../lib/dashboard-snapshots.mjs";
 import { CASE_CHANGED } from "../../../lib/use-case-updates";
 
 /** Keeps one Socket.IO connection for live case changes and reports whether it is connected. */
@@ -11,10 +10,8 @@ export function useLiveCaseUpdates(token) {
   const [connected, setConnected] = useState(false);
   useEffect(() => {
     const socket = io(apiBase, { auth: { token } });
-    const refresh = (detail) => {
-      clearSnapshots();
-      window.dispatchEvent(new CustomEvent(CASE_CHANGED, { detail }));
-    };
+    // Open pages reload their data; other pages refresh their snapshot when they next open.
+    const refresh = (detail) => window.dispatchEvent(new CustomEvent(CASE_CHANGED, { detail }));
     socket.on("connect", () => { setConnected(true); refresh(); });
     socket.on("disconnect", () => setConnected(false));
     socket.on("connect_error", () => setConnected(false));

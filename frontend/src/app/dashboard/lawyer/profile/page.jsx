@@ -6,6 +6,7 @@ import axios from "axios";
 import { apiBase, authHeaders } from "../../../../lib/api";
 import useAuthStore from "../../../../store/useAuthStore";
 import useResource, { errorMessage } from "../../../../lib/use-resource";
+import { readSnapshot, writeSnapshot } from "../../../../lib/dashboard-snapshots.mjs";
 import { Button, Checkbox, ErrorState, FileUpload, Input, Notice, PageHeader, Panel, Skeleton, Textarea, useToast } from "../../../../components/ui";
 import VerificationNotice from "../_components/verification-notice";
 
@@ -21,11 +22,18 @@ function readFile(file) {
   });
 }
 
+const toForm = (data) => Object.fromEntries(Object.entries(empty).map(([key, value]) => [key, data?.[key] ?? value]));
+
 export default function LawyerProfileEditor() {
   const user = useAuthStore((state) => state.user);
-  const profileUrl = `${apiBase}/api/lawyer/profile/${user?.id}`;
+  const profilePath = `/api/lawyer/profile/${user?.id}`;
+  const profileUrl = `${apiBase}${profilePath}`;
   const verification = useResource("/api/lawyer/verification", { live: false });
-  const [profile, setProfile] = useState(null);
+  // Show the profile loaded earlier in this session straight away; the form is never overwritten once shown.
+  const [profile, setProfile] = useState(() => {
+    const saved = user?.id ? readSnapshot(profilePath) : null;
+    return saved ? toForm(saved) : null;
+  });
   const [idImage, setIdImage] = useState("");
   const [loadingError, setLoadingError] = useState("");
   const [errors, setErrors] = useState({});
@@ -41,12 +49,13 @@ export default function LawyerProfileEditor() {
     axios.get(profileUrl, { signal: controller.signal, headers: authHeaders() })
       .then(({ data }) => {
         if (controller.signal.aborted) return;
-        setProfile(Object.fromEntries(Object.entries(empty).map(([key, value]) => [key, data?.[key] ?? value])));
+        if (data) writeSnapshot(profilePath, data);
+        setProfile((current) => current ?? toForm(data));
         setLoadingError("");
       })
       .catch((error) => { if (!controller.signal.aborted) setLoadingError(errorMessage(error, "Could not load your profile.")); });
     return () => controller.abort();
-  }, [user?.id, profileUrl, revision]);
+  }, [user?.id, profilePath, profileUrl, revision]);
 
   const set = (key) => (event) => setProfile((previous) => ({ ...previous, [key]: event.target.value }));
 
@@ -89,6 +98,7 @@ export default function LawyerProfileEditor() {
     try {
       const { barIdImageUrl, ...fields } = profile;
       const { data } = await axios.put(profileUrl, { ...fields, experience: Number(fields.experience), ...(idImage && { barIdImageUrl: idImage }) }, { headers: authHeaders() });
+      writeSnapshot(profilePath, data);
       if (idImage) { setProfile((previous) => ({ ...previous, barIdImageUrl: data.barIdImageUrl || idImage })); setIdImage(""); verification.reload(); }
       notify(idImage ? "Profile saved. Your credentials were sent for review." : "Professional profile saved.");
     } catch (error) {

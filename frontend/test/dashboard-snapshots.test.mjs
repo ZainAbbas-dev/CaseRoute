@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readSnapshot, writeSnapshot, clearSnapshots } from '../src/lib/dashboard-snapshots.mjs';
+import { readSnapshot, writeSnapshot, clearSnapshots, SNAPSHOT_MAX_AGE } from '../src/lib/dashboard-snapshots.mjs';
 
-test('dashboard snapshots isolate sessions, expire and invalidate on live changes', () => {
+test('dashboard snapshots isolate sessions, expire and can be cleared', () => {
   let token = 'first';
   globalThis.window = { sessionStorage: { getItem: () => token } };
   const originalNow = Date.now;
@@ -14,8 +14,11 @@ test('dashboard snapshots isolate sessions, expire and invalidate on live change
     token = 'second';
     assert.equal(readSnapshot('cases'), null);
     writeSnapshot('cases', [{ id: 2 }]);
-    now += 15001;
-    assert.equal(readSnapshot('cases'), null);
+    now += 30001;
+    assert.deepEqual(readSnapshot('cases'), [{ id: 2 }], 'still served after 30 seconds');
+    assert.equal(readSnapshot('cases', 30000), null, 'a caller can ask for fresher data');
+    now += SNAPSHOT_MAX_AGE;
+    assert.equal(readSnapshot('cases'), null, 'expires after the maximum age');
     writeSnapshot('cases', [{ id: 2 }]);
     clearSnapshots();
     assert.equal(readSnapshot('cases'), null);

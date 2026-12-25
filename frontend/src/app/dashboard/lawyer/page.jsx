@@ -10,6 +10,7 @@ import { Badge, ButtonLink, EmptyState, ErrorState, PageHeader, Panel, Skeleton,
 import VerificationNotice from "./_components/verification-notice";
 import styles from "../_components/case.module.css";
 import dash from "../_components/dashboard.module.css";
+import CaseLink from "../_components/case-link";
 
 const activeStatuses = ["ASSIGNED", "IN_PROGRESS", "ON_HOLD"];
 
@@ -49,7 +50,7 @@ export default function LawyerDashboard() {
                   {today.map((item) => (
                     <li key={item.id}>
                       <Badge tone={item.kind === "HEARING" ? "info" : "warning"}>{item.kind === "HEARING" ? "Hearing" : "Deadline"}</Badge>
-                      <Link className={styles.caseLink} href={`/dashboard/lawyer/case/${item.caseId}`}>{item.title}</Link>
+                      <CaseLink caseId={item.caseId} className={styles.caseLink} href={`/dashboard/lawyer/case/${item.caseId}`}>{item.title}</CaseLink>
                       <p className={styles.meta}>{formatDateTime(item.dueAt)} · Case {item.caseId}</p>
                     </li>
                   ))}
@@ -81,7 +82,7 @@ export default function LawyerDashboard() {
                   {active.slice(0, 6).map((item) => (
                     <li key={item.id} className={styles.row}>
                       <div className="min-w-0">
-                        <Link className={styles.caseLink} href={`/dashboard/lawyer/case/${item.id}`}>{item.title}</Link>
+                        <CaseLink caseId={item.id} className={styles.caseLink} href={`/dashboard/lawyer/case/${item.id}`}>{item.title}</CaseLink>
                         <p className={styles.meta}>{item.user?.name || "Client"} · Case {item.id}</p>
                       </div>
                       <StatusBadge status={item.status} />
@@ -99,7 +100,7 @@ export default function LawyerDashboard() {
               <ul className={dash.dates}>
                 {deadlines.slice(0, 6).map((item) => (
                   <li key={item.id}>
-                    <Link className={styles.caseLink} href={`/dashboard/lawyer/case/${item.caseId}`}>{item.title}</Link>
+                    <CaseLink caseId={item.caseId} className={styles.caseLink} href={`/dashboard/lawyer/case/${item.caseId}`}>{item.title}</CaseLink>
                     <p className={styles.meta}>{formatDate(item.dueAt)} · {relativeDays(item.dueAt)}</p>
                   </li>
                 ))}

@@ -7,13 +7,13 @@ import axios from "axios";
 import { ChevronDown, LogOut, Menu as MenuIcon, Plus, UserRound, Briefcase, X } from "lucide-react";
 import { apiBase, authHeaders } from "../../../lib/api";
 import useAuthStore from "../../../store/useAuthStore";
-import useResource from "../../../lib/use-resource";
+import useResource, { prefetchResource } from "../../../lib/use-resource";
 import Logo from "../../../components/site/logo";
 import { Avatar } from "../../../components/ui/avatar";
 import { CountBadge } from "../../../components/ui/badge";
 import { ButtonLink } from "../../../components/ui/button";
 import { Menu, menuItemClass, menuItemDangerClass } from "../../../components/ui/interactive";
-import { isActive, navigation, pageTitle, settingsItem } from "./nav-config";
+import { isActive, navigation, navigationData, pageTitle, settingsItem } from "./nav-config";
 import { useLiveCaseUpdates } from "./case-live-updates";
 import styles from "./app-shell.module.css";
 
@@ -62,6 +62,19 @@ export default function AppShell({ user: sessionUser, token, children }) {
     document.title = `${custom.path === path && custom.title ? custom.title : title} · CaseRoute`;
   }, [custom, path, title]);
 
+  // Once the first page has had its turn, load the data behind every sidebar page
+  // in the background so that moving between them doesn't show a loading state.
+  const userId = user.id;
+  const role = user.role;
+  useEffect(() => {
+    const account = { id: userId, role };
+    // Second pass: some pages need paths that depend on the first (documents per case).
+    const run = () => Promise.all(navigationData(account).map(prefetchResource))
+      .then(() => navigationData(account).forEach(prefetchResource));
+    const timer = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 3000 }) : window.setTimeout(run, 1500);
+    return () => (window.cancelIdleCallback ? window.cancelIdleCallback(timer) : window.clearTimeout(timer));
+  }, [userId, role]);
+
   useEffect(() => {
     if (!open) return;
     sidebar.current?.querySelector("a")?.focus();
@@ -91,7 +104,9 @@ export default function AppShell({ user: sessionUser, token, children }) {
     const count = item.badge ? badges[item.badge] : 0;
     return (
       <li key={item.href}>
-        <Link prefetch href={item.href} className={styles.navLink} aria-current={active ? "page" : undefined}>
+        <Link prefetch href={item.href} className={styles.navLink} aria-current={active ? "page" : undefined}
+          onMouseEnter={() => item.data?.(user).forEach(prefetchResource)} onFocus={() => item.data?.(user).forEach(prefetchResource)}
+          onTouchStart={() => item.data?.(user).forEach(prefetchResource)}>
           <Icon size={20} aria-hidden="true" />
           <span>{item.label}</span>
           {count > 0 && <CountBadge count={count} label={`${count} ${badgeLabels[item.badge]}`} />}

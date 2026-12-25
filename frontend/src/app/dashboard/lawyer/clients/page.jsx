@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Users } from "lucide-react";
 import useAuthStore from "../../../../store/useAuthStore";
 import useResource from "../../../../lib/use-resource";
 import { formatDate } from "../../../../lib/format";
 import { Avatar, EmptyState, ErrorState, PageHeader, Panel, SearchInput, Skeleton, StatusBadge } from "../../../../components/ui";
 import styles from "../../_components/case.module.css";
+import CaseLink from "../../_components/case-link";
 
 /** Clients are derived from the lawyer's own cases: one entry per client. */
 export default function ClientsPage() {
@@ -47,7 +47,7 @@ export default function ClientsPage() {
                     <ul className={styles.rows}>
                       {client.cases.map((item) => (
                         <li key={item.id} className={styles.row}>
-                          <div><Link className={styles.caseLink} href={`/dashboard/lawyer/case/${item.id}`}>{item.title}</Link></div>
+                          <div><CaseLink caseId={item.id} className={styles.caseLink} href={`/dashboard/lawyer/case/${item.id}`}>{item.title}</CaseLink></div>
                           <StatusBadge status={item.status} />
                         </li>
                       ))}

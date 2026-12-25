@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import useResource from "../../../lib/use-resource";
 import { formatMonth, isSameDay, relativeDays } from "../../../lib/format";
 import { Badge, EmptyState, ErrorState, Notice, Panel, Skeleton } from "../../../components/ui";
 import styles from "./case.module.css";
 import dash from "./dashboard.module.css";
+import CaseLink from "./case-link";
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", timeZone: "UTC" });
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { month: "short", timeZone: "UTC" });
@@ -33,7 +33,7 @@ export default function Agenda({ caseBase, emptyIcon, emptyText }) {
               <li key={item.id} className={dash.agendaItem} data-today={isSameDay(item.dueAt)}>
                 <span className={dash.day} aria-hidden="true"><strong>{dayFormat.format(new Date(item.dueAt))}</strong><span>{weekdayFormat.format(new Date(item.dueAt))}</span></span>
                 <div>
-                  <Link className={styles.caseLink} href={`${caseBase}/${item.caseId}`}>{item.title}</Link>
+                  <CaseLink caseId={item.caseId} className={styles.caseLink} href={`${caseBase}/${item.caseId}`}>{item.title}</CaseLink>
                   <p className={styles.meta}>{relativeDays(item.dueAt)} · Case {item.caseId}</p>
                 </div>
                 <Badge tone={item.kind === "HEARING" ? "info" : "warning"}>{item.kind === "HEARING" ? "Court hearing" : "Deadline"}</Badge>

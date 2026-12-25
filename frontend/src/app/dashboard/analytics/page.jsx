@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import useAuthStore from "../../../store/useAuthStore";
 import useResource from "../../../lib/use-resource";
 import { humanize, statusLabel } from "../../../lib/case-status.mjs";
@@ -9,6 +8,7 @@ import { formatDate, formatMonth } from "../../../lib/format";
 import { EmptyState, ErrorState, PageHeader, Panel, Select, Skeleton, Stat, StatusBadge } from "../../../components/ui";
 import styles from "./analytics.module.css";
 import caseStyles from "../_components/case.module.css";
+import CaseLink from "../_components/case-link";
 
 const metricLabels = {
   totalCases: "Cases started", pendingCases: "Waiting for a lawyer", activeCases: "Active cases", resolvedCases: "Resolved", closedCases: "Closed",
@@ -47,7 +47,7 @@ export default function ReportsPage() {
   const reports = useResource(`/api/analytics?days=${days}`, { fallback: "Could not load reports." });
   const data = reports.data?.days === days ? reports.data : null;
   const home = user?.role === "LAWYER" ? "/dashboard/lawyer" : user?.role === "ADMIN" ? null : "/dashboard/user";
-  const caseLink = (id, text) => home ? <Link className={caseStyles.caseLink} href={`${home}/case/${id}`}>{text}</Link> : <span className="font-semibold">{text}</span>;
+  const caseLink = (id, text) => home ? <CaseLink caseId={id} className={caseStyles.caseLink} href={`${home}/case/${id}`}>{text}</CaseLink> : <span className="font-semibold">{text}</span>;
 
   return (
     <>

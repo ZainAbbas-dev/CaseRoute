@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { Briefcase, MessageSquare } from "lucide-react";
 import useAuthStore from "../../../../store/useAuthStore";
 import useResource from "../../../../lib/use-resource";
@@ -9,6 +8,7 @@ import { humanize } from "../../../../lib/case-status.mjs";
 import { formatDate } from "../../../../lib/format";
 import { ButtonLink, CaseRouteCompact, EmptyState, ErrorState, FilterBar, PageHeader, Pagination, Panel, SearchInput, Select, Skeleton, StatusBadge, Table, usePagination } from "../../../../components/ui";
 import styles from "../../_components/case.module.css";
+import CaseLink from "../../_components/case-link";
 
 const filters = {
   active: { label: "Active cases", test: (item) => ["ASSIGNED", "IN_PROGRESS", "ON_HOLD"].includes(item.status) },
@@ -44,7 +44,7 @@ export default function LawyerCasesPage() {
           {rows.length === 0 ? <EmptyState compact title="No cases match">Try a different search or show all cases.</EmptyState> : (
             <>
               <Table caption="Your cases" rows={pages.slice} columns={[
-                { key: "title", label: "Case", render: (row) => <><Link className={styles.caseLink} href={`/dashboard/lawyer/case/${row.id}`}>{row.title}</Link><p className={styles.meta}>Case {row.id} · {humanize(row.category) || "Category not set"}</p></> },
+                { key: "title", label: "Case", render: (row) => <><CaseLink caseId={row.id} className={styles.caseLink} href={`/dashboard/lawyer/case/${row.id}`}>{row.title}</CaseLink><p className={styles.meta}>Case {row.id} · {humanize(row.category) || "Category not set"}</p></> },
                 { key: "client", label: "Client", render: (row) => row.user?.name || "Client" },
                 { key: "status", label: "Status", render: (row) => <StatusBadge status={row.status} /> },
                 { key: "route", label: "Progress", render: (row) => <CaseRouteCompact status={row.status} /> },

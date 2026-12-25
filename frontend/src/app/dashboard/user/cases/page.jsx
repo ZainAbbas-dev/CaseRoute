@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { FolderOpen, Plus } from "lucide-react";
 import useAuthStore from "../../../../store/useAuthStore";
 import useResource from "../../../../lib/use-resource";
@@ -9,6 +8,7 @@ import { activeStatuses, finishedStatuses, pendingStatuses } from "../../../../l
 import { formatDate } from "../../../../lib/format";
 import { ButtonLink, CaseRouteCompact, EmptyState, ErrorState, FilterBar, PageHeader, Pagination, Panel, SearchInput, Select, Skeleton, StatusBadge, Table, usePagination } from "../../../../components/ui";
 import styles from "../../_components/case.module.css";
+import CaseLink from "../../_components/case-link";
 
 const filters = {
   all: { label: "All cases", test: () => true },
@@ -46,7 +46,7 @@ export default function MyCasesPage() {
           {rows.length === 0 ? <EmptyState compact title="No cases match">Try a different search or show all cases.</EmptyState> : (
             <>
               <Table caption="Your cases" rows={pages.slice} columns={[
-                { key: "title", label: "Case", render: (row) => <><Link className={styles.caseLink} href={`/dashboard/user/case/${row.id}`}>{row.title}</Link><p className={styles.meta}>Case {row.id}</p></> },
+                { key: "title", label: "Case", render: (row) => <><CaseLink caseId={row.id} className={styles.caseLink} href={`/dashboard/user/case/${row.id}`}>{row.title}</CaseLink><p className={styles.meta}>Case {row.id}</p></> },
                 { key: "status", label: "Status", render: (row) => <StatusBadge status={row.status} /> },
                 { key: "route", label: "Progress", render: (row) => <CaseRouteCompact status={row.status} /> },
                 { key: "lawyer", label: "Lawyer", render: (row) => row.lawyer?.name || <span className={styles.meta}>Not assigned</span> },

@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { formatDate } from "../../../lib/format";
 import { CaseRouteCompact, StatusBadge } from "../../../components/ui";
 import styles from "./case.module.css";
+import CaseLink from "./case-link";
 
 /** Summary of a client case with progress, next date and latest update. */
 export function ClientCaseCard({ record }) {
@@ -11,7 +11,7 @@ export function ClientCaseCard({ record }) {
   return (
     <li className={styles.caseCard}>
       <div className={styles.caseCardHead}>
-        <Link href={`/dashboard/user/case/${record.id}`}>{record.title}</Link>
+        <CaseLink caseId={record.id} href={`/dashboard/user/case/${record.id}`}>{record.title}</CaseLink>
         <StatusBadge status={record.status} />
       </div>
       <CaseRouteCompact status={record.status} />
