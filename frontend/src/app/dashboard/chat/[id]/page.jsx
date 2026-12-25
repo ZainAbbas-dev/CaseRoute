@@ -1,18 +1,18 @@
 "use client";
 
-import FieldLabel from "../../../../components/field-label";
-
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
 import io from "socket.io-client";
 import axios from "axios";
+import { ArrowLeft, Paperclip, Search, Send } from "lucide-react";
 import { apiBase, authHeaders } from "../../../../lib/api";
 import useAuthStore from "../../../../store/useAuthStore";
-import WorkspaceHeader from "../../_components/workspace-header";
 import { downloadDocument } from "../../_components/document-panel";
+import { useDocumentTitle } from "../../_components/app-shell";
+import { formatDateTime } from "../../../../lib/format";
+import { Button, ButtonLink, Input, Notice, PageHeader, Panel, Select, Skeleton } from "../../../../components/ui";
 import AudioCall from "./audio-call";
-import styles from "../../_components/desk.module.css";
+import styles from "../../messages/messages.module.css";
 
 function merge(previous, incoming) {
   const byId = new Map(previous.map((entry) => [entry.id, entry]));
@@ -160,62 +160,66 @@ function Conversation({ id }) {
   const writable = connected && !locked;
   const home = user.role === "LAWYER" ? "/dashboard/lawyer" : "/dashboard/user";
   return (
-    <>
-      <WorkspaceHeader />
-      <main className={styles.desk}>
-        <div className={styles.hero}>
-          <div><h1>{title}</h1><p>{connected ? locked ? "Read-only conversation" : "Connected" : "Connecting…"}</p></div>
-          <Link prefetch={true} className={styles.heroLink} href={`${home}/case/${id}`}>Back to case</Link>
-        </div>
-        <div className={styles.sections}>
-          {error && <p className={`${styles.notice} ${styles.error}`} role="alert">{error}</p>}
-          <AudioCall caseId={id} userId={user.id} socket={socket} writable={writable} />
-          <section className={styles.section}>
-            <div className={styles.headerRow}><h2>Messages</h2></div>
-            <form className={styles.actions} onSubmit={(event) => { event.preventDefault(); loadPage(true); }}>
-              <label className={styles.field}>Search conversation <input value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} /></label>
-              <button className={styles.secondary}>Search</button>
-              {matches && <button className={styles.secondary} type="button" onClick={() => { setMatches(null); setQuery(""); setOlder(messages.length >= 50); }}>Clear search</button>}
-            </form>
-            {older && items.length > 0 && <button className={`${styles.secondary} mt-3`} type="button" onClick={() => loadPage(false)}>Load older messages</button>}
-            {items.length ? (
-              <ol className={`${styles.chatHistory} mt-3 max-h-[55vh] overflow-y-auto`} aria-label="Message history">{items.map((entry) => (
-                <li className={styles.chatMessage} data-own={entry.senderId === user.id} key={entry.id}>
-                  <div><strong>{entry.senderId === user.id ? "You" : entry.sender.name}</strong><p className="whitespace-pre-wrap">{entry.text}</p>
-                    {entry.attachment && !entry.attachment.deletedAt && entry.attachment.storageState === "AVAILABLE" && (
-                      <button className={styles.secondary} type="button" onClick={() => downloadDocument(entry.attachment.id).catch(() => setError("This attachment is unavailable."))}>
-                        Download {entry.attachment.fileName}
-                      </button>
-                    )}
-                  </div>
-                  <span><time>{new Date(entry.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>{entry.senderId === user.id && (entry.readAt ? " · Read" : " · Sent")}</span>
-                </li>
-              ))}</ol>
-            ) : <p className="mt-3">{matches ? "No matches." : "No messages yet."}</p>}
-            {typing && <p role="status">The other participant is typing…</p>}
-            {writable && <form className={`${styles.form} mt-4`} onSubmit={send}>
-              <label className={styles.field}><FieldLabel required={!attachmentId}>Message</FieldLabel>
-                <input required={!attachmentId} value={draft} placeholder="Write your message…" maxLength={5000} readOnly={sending}
-                  onChange={(event) => {
-                    setDraft(event.target.value);
-                    requestId.current = null;
-                    if (Date.now() - lastTyping.current > 1500) {
-                      lastTyping.current = Date.now();
-                      socket.emit("typing", { caseId: id }, () => {});
-                    }
-                  }} />
-              </label>
-              {attachments.length > 0 && <label className={styles.field}>Attach a scanned case document
-                <select value={attachmentId} disabled={sending} onChange={(event) => { requestId.current = null; setAttachmentId(event.target.value); }}>
-                  <option value="">No attachment</option>
-                  {attachments.map((file) => <option key={file.id} value={file.id}>{file.fileName}</option>)}
-                </select>
-              </label>}
-              <button className={styles.button} disabled={sending || (!draft.trim() && !attachmentId)}>Send message</button>
-            </form>}
-          </section>
-        </div>
-      </main>
-    </>
+    <div className={styles.chat}>
+      <ConversationTitle title={title} />
+      <PageHeader title={title} breadcrumb={[{ label: "Messages", href: "/dashboard/messages" }, { label: title }]}
+        description={connected ? locked ? "This conversation is read-only because the case is closed or reassigned." : "Connected. Messages are delivered instantly." : "Connecting to the conversation…"}
+        actions={<ButtonLink variant="secondary" icon={ArrowLeft} href={`${home}/case/${id}`}>Back to case</ButtonLink>} />
+      {error && <Notice tone="danger">{error}</Notice>}
+      <Panel title="Messages" flush>
+        <form className={styles.toolbar} role="search" onSubmit={(event) => { event.preventDefault(); loadPage(true); }}>
+          <Input label="Search this conversation" type="search" value={query} maxLength={100} onChange={(event) => setQuery(event.target.value)} />
+          <Button type="submit" variant="secondary" icon={Search}>Search</Button>
+          {matches && <Button variant="text" onClick={() => { setMatches(null); setQuery(""); setOlder(messages.length >= 50); }}>Clear search</Button>}
+        </form>
+        {!connected && !messages.length && !error ? <div className="p-6"><Skeleton lines={4} label="Loading messages" /></div> : (
+          <ol className={styles.thread} aria-label="Message history" aria-live="polite">
+            {older && items.length > 0 && <li className="self-center"><Button variant="secondary" size="small" onClick={() => loadPage(false)}>Load older messages</Button></li>}
+            {items.length === 0 && <li className="m-auto text-center text-muted">{matches ? `No messages match “${appliedQuery}”.` : "No messages yet. Say hello to start the conversation."}</li>}
+            {items.map((entry) => (
+              <li className={styles.bubble} data-own={entry.senderId === user.id} key={entry.id}>
+                <strong>{entry.senderId === user.id ? "You" : entry.sender.name}</strong>
+                {entry.text && <p>{entry.text}</p>}
+                {entry.attachment && !entry.attachment.deletedAt && entry.attachment.storageState === "AVAILABLE" && (
+                  <Button variant="secondary" size="small" icon={Paperclip} className="mt-2" onClick={() => downloadDocument(entry.attachment.id).catch(() => setError("This attachment is unavailable."))}>
+                    Download {entry.attachment.fileName}
+                  </Button>
+                )}
+                <span className={styles.bubbleMeta}><time dateTime={entry.createdAt} title={formatDateTime(entry.createdAt)}>{new Date(entry.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>{entry.senderId === user.id && (entry.readAt ? " · Read" : " · Sent")}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {typing && <p role="status" className={styles.typing}>The other participant is typing…</p>}
+        {writable && (
+          <form className={styles.composer} onSubmit={send}>
+            <div className={styles.composerRow}>
+              <Input label="Message" required={!attachmentId} value={draft} placeholder="Write your message…" maxLength={5000} readOnly={sending}
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                  requestId.current = null;
+                  if (Date.now() - lastTyping.current > 1500) {
+                    lastTyping.current = Date.now();
+                    socket.emit("typing", { caseId: id }, () => {});
+                  }
+                }} />
+              <Button type="submit" icon={Send} busy={sending} disabled={sending || (!draft.trim() && !attachmentId)}>Send message</Button>
+            </div>
+            {attachments.length > 0 && (
+              <Select label="Attach a scanned case document" optional value={attachmentId} disabled={sending} onChange={(event) => { requestId.current = null; setAttachmentId(event.target.value); }}>
+                <option value="">No attachment</option>
+                {attachments.map((file) => <option key={file.id} value={file.id}>{file.fileName}</option>)}
+              </Select>
+            )}
+          </form>
+        )}
+      </Panel>
+      <AudioCall caseId={id} userId={user.id} socket={socket} writable={writable} />
+    </div>
   );
+}
+
+function ConversationTitle({ title }) {
+  useDocumentTitle(title === "Case conversation" ? null : `Conversation: ${title}`);
+  return null;
 }

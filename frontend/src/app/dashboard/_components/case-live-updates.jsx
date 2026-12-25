@@ -6,11 +6,12 @@ import { apiBase } from "../../../lib/api";
 import { clearSnapshots } from "../../../lib/dashboard-snapshots.mjs";
 import { CASE_CHANGED } from "../../../lib/use-case-updates";
 
-export default function CaseLiveUpdates({ token }) {
+/** Keeps one Socket.IO connection for live case changes and reports whether it is connected. */
+export function useLiveCaseUpdates(token) {
   const [connected, setConnected] = useState(false);
   useEffect(() => {
     const socket = io(apiBase, { auth: { token } });
-    const refresh = detail => {
+    const refresh = (detail) => {
       clearSnapshots();
       window.dispatchEvent(new CustomEvent(CASE_CHANGED, { detail }));
     };
@@ -30,7 +31,5 @@ export default function CaseLiveUpdates({ token }) {
       window.removeEventListener("focus", focus);
     };
   }, [token]);
-  return <p role="status" className="px-6 pt-3 text-sm">
-    {connected ? "Live case updates connected" : "Connecting live updates… Updates will retry automatically."}
-  </p>;
+  return connected;
 }

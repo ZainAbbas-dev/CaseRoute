@@ -18,6 +18,7 @@ export function CaseRoute({ status }) {
     return <p className={styles.cancelled}><XCircle size={20} aria-hidden="true" /><span><strong>Cancelled.</strong> This case was cancelled and will not progress further.</span></p>;
   }
   return (
+    <div className={styles.wrap}>
     <ol className={styles.route} style={{ "--stops": routeStops.length }} aria-label={`Case route, currently ${statusLabel(status)}`}>
       {routeStops.map((stop, index) => {
         const state = stopState(index, position);
@@ -35,13 +36,13 @@ export function CaseRoute({ status }) {
         );
       })}
     </ol>
+    </div>
   );
 }
 
 /** Compact case route for lists: dots for each stop and the current stop name. */
 export function CaseRouteCompact({ status }) {
   const position = routePosition(status);
-  const current = position.index >= 0 ? routeStops[position.index] : null;
   return (
     <div className={styles.compact}>
       <span className={styles.dots} aria-hidden="true">
@@ -53,7 +54,7 @@ export function CaseRouteCompact({ status }) {
         ))}
       </span>
       <span className={styles.compactLabel}>
-        {position.state === "cancelled" ? "Cancelled" : <>Stop {position.index + 1} of {routeStops.length}: <strong>{position.state === "hold" ? "On hold" : current.label}</strong></>}
+        {position.state === "cancelled" ? "Route stopped" : `Stop ${position.index + 1} of ${routeStops.length}`}
       </span>
     </div>
   );

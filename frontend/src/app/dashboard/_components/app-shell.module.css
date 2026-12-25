@@ -1,0 +1,44 @@
+.shell { min-height: 100svh; background: var(--cr-page); }
+
+/* Sidebar: fixed on desktop, a drawer below 1024px */
+.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 50; display: flex; flex-direction: column; gap: var(--cr-space-4); width: var(--cr-sidebar-width); padding: var(--cr-space-4) var(--cr-space-3); background: var(--cr-surface); border-right: 1px solid var(--cr-border); overflow-y: auto; }
+.sidebarTop { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--cr-space-2); }
+.closeDrawer { display: none; place-items: center; width: 44px; height: 44px; border: 0; border-radius: var(--cr-radius-control); background: none; color: var(--cr-text); cursor: pointer; }
+.closeDrawer:hover { background: var(--cr-page); }
+.workspaceLabel { padding: 0 var(--cr-space-2); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cr-muted); }
+.primaryAction { margin: 0 var(--cr-space-1); width: auto; }
+.nav { display: grid; gap: var(--cr-space-3); }
+.navGroup { display: grid; gap: 2px; padding-top: var(--cr-space-3); border-top: 1px solid var(--cr-border); }
+.navGroup:first-child { padding-top: 0; border-top: 0; }
+.navLink { display: flex; align-items: center; gap: var(--cr-space-3); min-height: 44px; padding: 0 var(--cr-space-3); border-radius: var(--cr-radius-control); color: var(--cr-muted); font-weight: 600; text-decoration: none; }
+.navLink span:first-of-type { flex: 1; }
+.navLink:hover { background: var(--cr-page); color: var(--cr-text); }
+.navLink[aria-current="page"] { background: var(--cr-primary-tint); color: var(--cr-primary); }
+.navLink[aria-current="page"] svg { color: var(--cr-primary); }
+.live { display: flex; align-items: flex-start; gap: var(--cr-space-2); margin-top: auto; padding: var(--cr-space-3) var(--cr-space-2) 0; border-top: 1px solid var(--cr-border); font-size: 14px; color: var(--cr-muted); }
+.liveDot { flex-shrink: 0; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--cr-warning); }
+.live[data-connected="true"] .liveDot { background: var(--cr-success); }
+
+.main { margin-left: var(--cr-sidebar-width); min-width: 0; }
+.topbar { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: var(--cr-space-3); height: var(--cr-topbar-height); padding: 0 var(--cr-space-6); background: var(--cr-surface); border-bottom: 1px solid var(--cr-border); }
+.menuButton { display: none; place-items: center; width: 44px; height: 44px; margin-left: calc(-1 * var(--cr-space-2)); border: 0; border-radius: var(--cr-radius-control); background: none; color: var(--cr-text); cursor: pointer; }
+.menuButton:hover { background: var(--cr-page); }
+.topTitle { flex: 1; min-width: 0; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.account { display: flex; align-items: center; gap: var(--cr-space-2); min-height: 44px; padding: 0 var(--cr-space-2) 0 var(--cr-space-1); border: 1px solid transparent; border-radius: 999px; background: none; color: var(--cr-text); font: inherit; font-weight: 600; cursor: pointer; }
+.account:hover, .account[aria-expanded="true"] { background: var(--cr-page); border-color: var(--cr-border); }
+.accountName { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.content { max-width: var(--cr-content-max); margin: 0 auto; padding: var(--cr-space-8) var(--cr-space-6) var(--cr-space-16); }
+
+.backdrop { display: none; }
+
+@media (max-width: 1023px) {
+  .sidebar { width: min(300px, 85vw); transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility .2s; box-shadow: var(--cr-shadow-overlay); }
+  .sidebar[data-open] { transform: none; visibility: visible; }
+  .closeDrawer { display: grid; }
+  .backdrop { display: block; position: fixed; inset: 0; z-index: 45; background: rgb(22 33 31 / .45); }
+  .main { margin-left: 0; }
+  .menuButton { display: grid; }
+  .topbar { padding: 0 var(--cr-space-4); }
+  .content { padding: var(--cr-space-6) var(--cr-space-4) var(--cr-space-12); }
+}
+@media (max-width: 640px) { .accountName { display: none; } }

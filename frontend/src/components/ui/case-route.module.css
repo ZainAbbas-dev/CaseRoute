@@ -1,5 +1,6 @@
 /* The case route: progress shown as a line with stops. */
-.route { list-style: none; display: grid; grid-template-columns: repeat(var(--stops), minmax(0, 1fr)); margin: 0; padding: 0; }
+.wrap { container-type: inline-size; }
+.route { display: grid; grid-template-columns: repeat(var(--stops), minmax(0, 1fr)); }
 .stop { position: relative; display: grid; justify-items: center; gap: var(--cr-space-2); padding: 0 var(--cr-space-1); text-align: center; }
 .stop::before { content: ""; position: absolute; top: 13px; left: calc(-50% + 14px); right: calc(50% + 14px); height: 3px; border-radius: 2px; background: var(--cr-border); }
 .stop:first-child::before { content: none; }
@@ -10,20 +11,21 @@
 .stop[data-state="current"] .marker::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--cr-primary); }
 .stop[data-state="hold"] .marker { border-color: var(--cr-warning); background: var(--cr-warning-tint); color: var(--cr-warning); box-shadow: 0 0 0 4px var(--cr-warning-tint); }
 .stop[data-state="complete"] .marker { background: var(--cr-success); border-color: var(--cr-success); box-shadow: 0 0 0 4px var(--cr-success-tint); }
-.stopLabel { font-size: 14px; line-height: 1.3; color: var(--cr-muted); overflow-wrap: anywhere; }
+.stopLabel { font-size: 14px; line-height: 1.3; color: var(--cr-muted); }
 .stop[data-state="done"] .stopLabel { color: var(--cr-text); }
 .stop[data-state="current"] .stopLabel, .stop[data-state="hold"] .stopLabel, .stop[data-state="complete"] .stopLabel { color: var(--cr-text); font-weight: 700; }
 .stopState { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--cr-primary); }
 .stop[data-state="hold"] .stopState { color: var(--cr-warning); }
 .stop[data-state="complete"] .stopState { color: var(--cr-success); }
 
-/* Narrow screens: vertical route */
-@media (max-width: 767px) {
-  .route { grid-template-columns: 1fr; gap: 0; }
+/* Narrow containers: vertical route. Each stop draws the line down to the next one. */
+@container (max-width: 719px) {
+  .route { grid-template-columns: 1fr; }
   .stop { grid-template-columns: 28px 1fr; justify-items: start; align-items: center; column-gap: var(--cr-space-3); row-gap: 0; padding: 0 0 var(--cr-space-4); text-align: left; }
-  .stop::before { top: auto; bottom: calc(100% - 14px); left: 12px; right: auto; width: 3px; height: calc(100% - 0px); }
-  .stop .stopLabel { grid-column: 2; }
-  .stop .stopState { grid-column: 2; }
+  .stop::before { content: none; }
+  .stop:not(:last-child)::after { content: ""; position: absolute; left: 12.5px; top: 28px; bottom: 0; width: 3px; background: var(--cr-border); }
+  .stop:has(+ [data-state="done"], + [data-state="current"], + [data-state="hold"], + [data-state="complete"])::after { background: var(--cr-primary); }
+  .stop .stopLabel, .stop .stopState { grid-column: 2; }
   .stop:last-child { padding-bottom: 0; }
 }
 

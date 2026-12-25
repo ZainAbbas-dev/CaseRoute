@@ -1,56 +1,45 @@
 "use client";
 
-import { readSnapshot, writeSnapshot } from "../../../lib/dashboard-snapshots.mjs";
-
-import ContentPlaceholder from "../../../components/content-placeholder";
-
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import axios from "axios";
-import { apiBase, authHeaders } from "../../../lib/api";
-import WorkspaceHeader from "../_components/workspace-header";
-import styles from "../_components/desk.module.css";
+import { ChevronRight, MessageSquare } from "lucide-react";
+import useAuthStore from "../../../store/useAuthStore";
+import useResource from "../../../lib/use-resource";
+import { CountBadge, EmptyState, ErrorState, PageHeader, Panel, Skeleton, StatusBadge } from "../../../components/ui";
+import styles from "./messages.module.css";
 
 export default function MessagesPage() {
-  const [rows, setRows] = useState(() => readSnapshot("conversations") ?? null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function refresh() {
-      try {
-        const { data } = await axios.get(`${apiBase}/api/messages/conversations`, { headers: authHeaders(), signal: controller.signal });
-        writeSnapshot("conversations", data);
-        setRows(data);
-        setError("");
-      } catch {
-        if (!controller.signal.aborted) setError("Could not load conversations.");
-      }
-    }
-    refresh();
-    window.addEventListener("focus", refresh);
-    const interval = setInterval(refresh, 10000);
-    return () => { controller.abort(); window.removeEventListener("focus", refresh); clearInterval(interval); };
-  }, []);
-
+  const user = useAuthStore((state) => state.user);
+  const rows = useResource("/api/messages/conversations", { refreshOnFocus: true, fallback: "Could not load conversations." });
+  const total = rows.data?.reduce((sum, row) => sum + row.unread, 0) ?? 0;
   return (
     <>
-      <WorkspaceHeader />
-      <main className={styles.desk}>
-        <div className={styles.hero}><div><h1>Messages</h1><p>Open a case conversation to chat or place an audio call.</p></div></div>
-        <section className={`${styles.section} mt-4`}>
-          {error && <p role="alert">{error}</p>}
-          {!rows ? !error && <ContentPlaceholder /> : !rows.length ? <p>No assigned case conversations yet.</p> : (
-            <ul>{rows.map((row) => <li className={styles.row} key={row.id}>
-              <div><h2>{row.title}</h2><p className="capitalize">{row.status.replaceAll("_", " ").toLowerCase()}</p></div>
-              <div className={styles.actions}>
-                {row.unread > 0 && <span className={styles.tag}>{row.unread} unread</span>}
-                <Link prefetch={true} href={`/dashboard/chat/${row.id}`} className={styles.secondary}>Open conversation</Link>
-              </div>
-            </li>)}</ul>
+      <PageHeader title="Messages" description={total ? `You have ${total} unread ${total === 1 ? "message" : "messages"}.` : "One conversation per case. Open one to message or call."} />
+      {rows.error ? <ErrorState message={rows.error} onRetry={rows.reload} /> : rows.loading ? <Skeleton lines={5} label="Loading conversations" /> : (
+        <Panel flush>
+          {!rows.data.length ? (
+            <EmptyState icon={MessageSquare} title="No conversations yet">
+              {user?.role === "LAWYER" ? "A conversation opens when you accept a case request." : "A conversation opens when a lawyer accepts your case."}
+            </EmptyState>
+          ) : (
+            <ul className={styles.list}>
+              {rows.data.map((row) => (
+                <li key={row.id}>
+                  <Link href={`/dashboard/chat/${row.id}`} className={styles.item} data-unread={row.unread > 0}>
+                    <span className={styles.icon} aria-hidden="true"><MessageSquare size={20} /></span>
+                    <span className={styles.text}>
+                      <strong>{row.title}</strong>
+                      <span>Case {row.id}</span>
+                    </span>
+                    <StatusBadge status={row.status} />
+                    <CountBadge count={row.unread} label={`${row.unread} unread`} />
+                    <ChevronRight size={18} aria-hidden="true" className={styles.chevron} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
-        </section>
-      </main>
+        </Panel>
+      )}
     </>
   );
 }

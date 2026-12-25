@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { apiBase, authHeaders } from "../../../../lib/api";
-import styles from "../../_components/desk.module.css";
+import { History, Mic, MicOff, Phone, PhoneOff } from "lucide-react";
+import { formatDateTime } from "../../../../lib/format";
+import { humanize } from "../../../../lib/case-status.mjs";
+import { Badge, Button, Notice, Panel } from "../../../../components/ui";
+import styles from "../../messages/messages.module.css";
 
 const activeStatuses = ["RINGING", "CONNECTED"];
 
@@ -200,34 +204,45 @@ export default function AudioCall({ caseId, userId, socket, writable }) {
   const isActive = activeStatuses.includes(call?.status);
   const incoming = call?.recipientId === userId;
   return (
-    <section className={styles.section} aria-label="Audio calling">
-      <div className={styles.headerRow}><h2>Audio call</h2>
-        {!isActive && <button className={styles.button} type="button" disabled={!writable || busy} onClick={() => action("start")}>Start audio call</button>}
-      </div>
+    <Panel title="Audio call" description="Calls are not recorded. Your browser will ask to use your microphone."
+      actions={!isActive && <Button icon={Phone} disabled={!writable || busy} busy={busy && !call} onClick={() => action("start")}>Start audio call</Button>}>
       <audio ref={audio} autoPlay playsInline />
-      {call?.status === "RINGING" && <p role="status">{incoming ? "Incoming audio call" : "Calling…"}</p>}
-      {call?.status === "CONNECTED" && <p role="status">{network === "connected" ? `Audio connected · ${elapsed}s` : "Connecting audio…"}</p>}
-      {call && !isActive && <p role="status" className="capitalize">Call {call.status.toLowerCase()}</p>}
-      {error && <p role="alert" className={`${styles.notice} ${styles.error}`}>{error}</p>}
-      <div className={`${styles.actions} mt-2`}>
-        {call?.status === "RINGING" && incoming && <>
-          <button className={styles.button} type="button" disabled={busy} onClick={() => action("accept")}>Accept call</button>
-          <button className={styles.danger} type="button" disabled={busy} onClick={() => action("decline")}>Decline call</button>
-        </>}
-        {call?.status === "RINGING" && !incoming && <button className={styles.danger} type="button" disabled={busy} onClick={() => action("cancel")}>Cancel call</button>}
-        {call?.status === "CONNECTED" && <>
-          <button className={styles.secondary} type="button" onClick={() => {
-            stream.current?.getAudioTracks().forEach((track) => { track.enabled = muted; });
-            setMuted(!muted);
-          }}>{muted ? "Unmute" : "Mute"}</button>
-          <button className={styles.danger} type="button" disabled={busy} onClick={() => action("end")}>End call</button>
-        </>}
-        <button className={styles.secondary} type="button" onClick={loadHistory}>Show call history</button>
+      <div className="grid gap-4">
+        {call && (
+          <div className={styles.callState}>
+            {call.status === "RINGING" && <Badge tone="info">{incoming ? "Incoming audio call" : "Calling…"}</Badge>}
+            {call.status === "CONNECTED" && <Badge tone="success">{network === "connected" ? `Audio connected · ${elapsed}s` : "Connecting audio…"}</Badge>}
+            {!isActive && <Badge tone="neutral">Call {call.status.toLowerCase()}</Badge>}
+          </div>
+        )}
+        {error && <Notice tone="danger">{error}</Notice>}
+        {!writable && !isActive && <p className="text-sm text-muted">Calls are available while the conversation is connected and the case is open.</p>}
+        <div className="flex flex-wrap gap-2">
+          {call?.status === "RINGING" && incoming && <>
+            <Button icon={Phone} disabled={busy} onClick={() => action("accept")}>Accept call</Button>
+            <Button variant="danger" icon={PhoneOff} disabled={busy} onClick={() => action("decline")}>Decline call</Button>
+          </>}
+          {call?.status === "RINGING" && !incoming && <Button variant="danger" icon={PhoneOff} disabled={busy} onClick={() => action("cancel")}>Cancel call</Button>}
+          {call?.status === "CONNECTED" && <>
+            <Button variant="secondary" icon={muted ? Mic : MicOff} aria-pressed={muted} onClick={() => {
+              stream.current?.getAudioTracks().forEach((track) => { track.enabled = muted; });
+              setMuted(!muted);
+            }}>{muted ? "Unmute" : "Mute"}</Button>
+            <Button variant="danger" icon={PhoneOff} disabled={busy} onClick={() => action("end")}>End call</Button>
+          </>}
+          <Button variant="text" icon={History} onClick={loadHistory}>Show call history</Button>
+        </div>
+        {history && (history.length ? (
+          <ul className="grid">
+            {history.map((item) => (
+              <li className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-3 last:border-0" key={item.id}>
+                <span><strong>{item.callerId === userId ? "Outgoing" : "Incoming"}</strong> · {humanize(item.status)}</span>
+                <time className="text-sm text-muted" dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-muted">No calls yet.</p>)}
       </div>
-      {history && (history.length ? <ul>{history.map((item) => <li className={styles.row} key={item.id}>
-        <div><strong>{item.callerId === userId ? "Outgoing" : "Incoming"}</strong><p className="capitalize">{item.status.toLowerCase()}</p></div>
-        <time>{new Date(item.createdAt).toLocaleString()}</time>
-      </li>)}</ul> : <p>No calls yet.</p>)}
-    </section>
+    </Panel>
   );
 }
