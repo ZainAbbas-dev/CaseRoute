@@ -1,0 +1,17 @@
+.layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--cr-space-6); align-items: start; }
+@media (max-width: 1023px) { .layout { grid-template-columns: 1fr; } }
+.threads { display: grid; padding: var(--cr-space-2); }
+.thread { display: flex; align-items: center; gap: var(--cr-space-1); border-radius: var(--cr-radius-control); }
+.thread[data-active="true"] { background: var(--cr-primary-tint); }
+.threadOpen { flex: 1; min-width: 0; display: grid; gap: 2px; min-height: 44px; padding: var(--cr-space-2) var(--cr-space-3); border: 0; border-radius: var(--cr-radius-control); background: none; color: var(--cr-text); font: inherit; text-align: left; cursor: pointer; }
+.threadOpen:hover { background: var(--cr-page); }
+.threadOpen span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.threadOpen small { font-size: 12px; color: var(--cr-muted); }
+.deleteButton { color: var(--cr-muted); }
+.deleteButton:hover { color: var(--cr-danger); background: var(--cr-danger-tint); }
+.answers { display: grid; gap: var(--cr-space-6); }
+.answer { display: grid; gap: var(--cr-space-3); padding-bottom: var(--cr-space-6); border-bottom: 1px solid var(--cr-border); }
+.question { font-weight: 700; font-size: 18px; overflow-wrap: anywhere; }
+.source blockquote { padding: var(--cr-space-3) var(--cr-space-4); border-left: 3px solid var(--cr-primary); background: var(--cr-page); border-radius: 0 var(--cr-radius-control) var(--cr-radius-control) 0; overflow-wrap: anywhere; max-width: var(--cr-measure); }
+.source figcaption { margin-top: var(--cr-space-2); font-size: 14px; }
+.source small { color: var(--cr-muted); font-size: 14px; }

@@ -1,33 +1,38 @@
 "use client";
 
-import Image from "next/image";
-import FieldLabel from "../../../components/field-label";
-
 import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import axios from "axios";
 import { apiBase, authHeaders } from "../../../lib/api";
 import useAuthStore from "../../../store/useAuthStore";
-import WorkspaceHeader from "../_components/workspace-header";
-import styles from "../_components/desk.module.css";
+import { errorMessage } from "../../../lib/use-resource";
+import { Avatar, Button, FileUpload, Input, Notice, PageHeader, Panel } from "../../../components/ui";
+
+const roleNames = { USER: "Client", LAWYER: "Lawyer", ADMIN: "Administrator" };
 
 export default function AccountSettings() {
   const { user, login } = useAuthStore();
+  const [name, setName] = useState(user?.name ?? "");
   const [avatar, setAvatar] = useState(user?.avatar ?? null);
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const [nameError, setNameError] = useState("");
   const [message, setMessage] = useState(null);
 
   async function save(event) {
     event.preventDefault();
-    setBusy(true);
     setMessage(null);
+    if (!name.trim()) return setNameError("Enter your full name.");
+    setNameError("");
+    setBusy(true);
     try {
-      const name = new FormData(event.currentTarget).get("name");
       const { data } = await axios.patch(`${apiBase}/api/auth/account`, { name, avatar }, { headers: authHeaders() });
       login(data.user, sessionStorage.getItem("token"));
       setMessage({ text: "Account details saved." });
     } catch (error) {
-      setMessage({ error: true, text: error.response?.data?.error || "Could not save your account details." });
+      setMessage({ error: true, text: errorMessage(error, "Could not save your account details. Your changes are still here.") });
     } finally {
       setBusy(false);
     }
@@ -38,10 +43,11 @@ export default function AccountSettings() {
     if (!file) return;
     setMessage(null);
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 1024 * 1024) {
-      setMessage({ error: true, text: "Choose a PNG, JPEG or WebP photo, up to 1 MB." });
+      setPhotoError("Choose a PNG, JPEG or WebP photo of 1 MB or less.");
       event.target.value = "";
       return;
     }
+    setPhotoError("");
     setReading(true);
     try {
       const result = await new Promise((resolve, reject) => {
@@ -54,32 +60,44 @@ export default function AccountSettings() {
       image.src = result;
       await image.decode();
       setAvatar(result);
-    } catch { setMessage({ error: true, text: "This photo could not be read. Choose another image." }); }
+    } catch { setPhotoError("This photo could not be read. Choose another image."); }
     finally { setReading(false); }
   }
 
   return (
     <>
-      <WorkspaceHeader />
-      <main className={styles.desk}>
-        <div className={styles.hero}><h1>Account settings</h1></div>
-        <section className={`${styles.section} mt-4 max-w-xl`} aria-label="Personal details">
-          <form onSubmit={save} className={styles.form}>
-            <div className="flex items-center gap-4">
-              {avatar ? <Image unoptimized src={avatar} alt="Account photo preview" width={88} height={88} className="rounded-full object-cover h-22 w-22" /> : <span className="rounded-full bg-brand-100 p-6" aria-label="No account photo">{user?.name?.slice(0, 1)}</span>}
-              <div>
-                <label className={styles.field}>Account photo<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || reading} onChange={choosePhoto} /></label>
-                <small>PNG, JPEG or WebP, up to 1 MB. Save account details to apply.</small>
-                {avatar && <button type="button" className={styles.secondary} disabled={busy || reading} onClick={() => setAvatar(null)}>Remove photo</button>}
+      <PageHeader title="Profile and settings" description="Your name and photo appear to the people you work with on CaseRoute." />
+      <div className="grid max-w-2xl gap-6">
+        <Panel title="Personal details">
+          <form onSubmit={save} className="grid gap-5" noValidate>
+            <div className="flex flex-wrap items-start gap-5">
+              {avatar
+                ? <Image unoptimized src={avatar} alt="Account photo preview" width={88} height={88} className="h-22 w-22 rounded-full border border-border object-cover" />
+                : <span aria-label="No account photo" role="img"><Avatar name={user?.name} size={88} /></span>}
+              <div className="grid min-w-0 flex-1 basis-60 gap-2">
+                <FileUpload label="Account photo" accept="image/png,image/jpeg,image/webp" disabled={busy || reading} onChange={choosePhoto} error={photoError}
+                  hint="PNG, JPEG or WebP, up to 1 MB. Save account details to apply it." />
+                {avatar && <div><Button variant="text" size="small" disabled={busy || reading} onClick={() => setAvatar(null)}>Remove photo</Button></div>}
               </div>
             </div>
-            <label className={styles.field}><FieldLabel>Full name</FieldLabel> <input name="name" defaultValue={user?.name} required maxLength={120} /></label>
-            <label className={styles.field}>Email address <input value={user?.email || ""} readOnly /></label>
-            {message && <p role={message.error ? "alert" : "status"}>{message.text}</p>}
-            <button type="submit" className={styles.button} disabled={busy || reading}>{busy ? "Saving…" : "Save account details"}</button>
+            <Input label="Full name" name="name" required maxLength={120} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} error={nameError} />
+            <Input label="Email address" value={user?.email || ""} readOnly hint="Your sign-in email can't be changed here." />
+            <Input label="Account type" value={roleNames[user?.role] || ""} readOnly />
+            {message && <Notice tone={message.error ? "danger" : "success"} role={message.error ? "alert" : "status"}>{message.text}</Notice>}
+            <div><Button type="submit" busy={busy} disabled={busy || reading}>{busy ? "Saving…" : "Save account details"}</Button></div>
           </form>
-        </section>
-      </main>
+        </Panel>
+        <Panel title="Password">
+          <p className="max-w-[70ch]">To change your password, we&apos;ll email you a secure reset link.</p>
+          <p className="mt-3"><Link className="text-link" href="/forgot-password">Send me a password reset link</Link></p>
+        </Panel>
+        {user?.role === "LAWYER" && (
+          <Panel title="Professional profile">
+            <p className="max-w-[70ch]">Your practice details, availability and Bar credentials are managed separately.</p>
+            <p className="mt-3"><Link className="text-link" href="/dashboard/lawyer/profile">Edit your professional profile</Link></p>
+          </Panel>
+        )}
+      </div>
     </>
   );
 }

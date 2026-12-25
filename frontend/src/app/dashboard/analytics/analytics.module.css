@@ -1,0 +1,8 @@
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--cr-space-4); }
+.bars { display: grid; gap: var(--cr-space-3); }
+.barRow { display: grid; grid-template-columns: minmax(120px, 34%) minmax(0, 1fr); align-items: center; gap: var(--cr-space-3); }
+.barRow dt { font-size: 14px; overflow-wrap: anywhere; }
+.barRow dd { display: flex; align-items: center; gap: var(--cr-space-3); }
+.track { flex: 1; height: 12px; }
+.bar { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--cr-primary); }
+.value { min-width: 3ch; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
