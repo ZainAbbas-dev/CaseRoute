@@ -1,4 +1,0 @@
-.placeholder { min-height: 110px; padding: 20px; border-radius: 14px; background: #e7f3f5; display: grid; gap: 14px; align-content: center; }
-.placeholder span { display: block; height: 12px; border-radius: 6px; background: #cde3e6; }
-.placeholder span:first-child { width: 40%; }
-.placeholder span:last-child { width: 65%; }
