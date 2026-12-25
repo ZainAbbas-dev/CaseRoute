@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import axios from "axios";
@@ -83,7 +83,8 @@ export default function AppShell({ user: sessionUser, token, children }) {
     }
   }
 
-  const setTitle = (value) => setCustom({ path, title: value });
+  const setTitle = useCallback((value) => setCustom((previous) =>
+    previous.path === path && previous.title === value ? previous : { path, title: value }), [path]);
   const navLink = (item) => {
     const Icon = item.icon;
     const active = isActive(item, path);

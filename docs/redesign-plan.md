@@ -152,3 +152,19 @@ scripts keep working.
   Loaded with `next/font/google` (no new dependency). Geist is removed.
 - Shared components in `src/components/ui`.
 - Signature case route built from the real status list.
+
+## 7. Verification after the build
+
+- `frontend`: `npm test`, `npm run lint` and `npm run build` pass (33 routes).
+- `backend`: `npm test` passes (34 tests). No backend files changed.
+- Browser checks in `scripts/` pass. They were updated for the new pages:
+  admin assignment now lives at `/dashboard/admin/cases`, status text is in
+  sentence case ("In progress"), the client heading is "Client dashboard",
+  and Sign out sits in the account menu.
+- Every logged-in page was opened as a client, lawyer and admin at 375, 768,
+  1024 and 1440 px wide: no horizontal scrolling and no browser errors.
+- Flows clicked through in a browser: new case with inline errors, submit,
+  request and withdraw a lawyer; lawyer conflict screening, accept and start
+  work; admin assignment; old `#about` and `#requests` links redirect; the
+  public and workspace menus close on Escape and after navigation; clients
+  are sent away from the lawyer area.

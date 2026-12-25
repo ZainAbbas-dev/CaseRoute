@@ -151,23 +151,25 @@ export function Pagination({ page, pages, setPage, total, pageSize, noun = "item
 
 /* ---------- Table ---------- */
 /**
- * Data table. On screens under 768px rows stack, with each cell labelled by
+ * Data table. When the table's container is under 840px wide, rows stack, with each cell labelled by
  * its column. `columns`: [{ key, label, render(row) }]. An empty label hides it.
  */
 export function Table({ caption, columns, rows, rowKey = "id" }) {
   return (
     <div className={styles.tableWrap}>
-      <table className={styles.table}>
+      <div className={styles.tableScroll}>
+        <table className={styles.table}>
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead><tr>{columns.map((column) => <th key={column.key} scope="col">{column.label || <span className="sr-only">{column.srLabel || column.key}</span>}</th>)}</tr></thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row[rowKey]}>
-              {columns.map((column) => <td key={column.key} data-label={column.label}>{column.render ? column.render(row) : row[column.key]}</td>)}
+              {columns.map((column) => <td key={column.key} data-label={column.label}><div className={styles.cell}>{column.render ? column.render(row) : row[column.key]}</div></td>)}
             </tr>
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }

@@ -22,10 +22,10 @@ export function Panel({ title, description, actions, children, className, bodyCl
   return (
     <Tag className={[styles.panel, className].filter(Boolean).join(" ")} id={id} aria-labelledby={title && headingId ? headingId : undefined} {...props}>
       {(title || actions) && (
-        <header className={styles.panelHeader}>
+        <div className={styles.panelHeader}>
           <div>{title && <h2 id={headingId}>{title}</h2>}{description && <p>{description}</p>}</div>
           {actions}
-        </header>
+        </div>
       )}
       {flush ? children : <div className={[styles.panelBody, bodyClassName].filter(Boolean).join(" ")}>{children}</div>}
     </Tag>

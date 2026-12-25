@@ -11,7 +11,7 @@ async function verifyTabSessions(browser, accounts, web) {
    await page.getByLabel('Password',{exact:true}).fill(account.password);
    await page.getByRole('button',{name:'Sign in',exact:true}).click();
    await page.waitForURL('**/dashboard/'+(account.role==='USER'?'user':'lawyer'));
-   await page.getByRole('heading',{name:account.role==='USER'?'Client Dashboard':'Lawyer dashboard',exact:true}).waitFor();
+   await page.getByRole('heading',{name:account.role==='USER'?'Client dashboard':'Lawyer dashboard',exact:true}).waitFor();
    pages.push(page);
   }
   const tokens = await Promise.all(pages.map(page=>page.evaluate(()=>sessionStorage.getItem('token'))));
@@ -24,13 +24,14 @@ async function verifyTabSessions(browser, accounts, web) {
    for(let index=0;index<pages.length;index++) {
     const page=pages[index], account=accounts[index];
     await page.reload();
-    await page.getByRole('heading',{name:account.role==='USER'?'Client Dashboard':'Lawyer dashboard',exact:true}).waitFor();
+    await page.getByRole('heading',{name:account.role==='USER'?'Client dashboard':'Lawyer dashboard',exact:true}).waitFor();
     const identity=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('user')));
     assert.equal(identity.id,account.id);
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('token')),tokens[index]);
    }
   }
-  await pages[0].getByRole('button',{name:'Sign out',exact:true}).click();
+  await pages[0].getByRole('button',{name:'Account menu',exact:true}).click();
+  await pages[0].getByRole('menuitem',{name:'Sign out',exact:true}).click();
   await pages[0].waitForURL('**/login');
   assert.equal(await pages[0].evaluate(()=>sessionStorage.getItem('token')),null);
   await pages[1].reload();

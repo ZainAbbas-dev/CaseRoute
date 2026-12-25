@@ -124,7 +124,12 @@ export default function CaseOversightPage() {
                     <StatusBadge status={record.status} />
                   </div>
                   {record.status === "AWAITING_ASSIGNMENT" && <AssignForm record={record} lawyers={lawyers.data} lawyersError={lawyers.error} onDone={done} />}
-                  {record.actions.length > 0 && <TransitionForm key={record.actions.join()} record={record} onDone={done} />}
+                  {record.actions.length > 0 && (
+                    <details className={styles.disclosure}>
+                      <summary>Change case status</summary>
+                      <TransitionForm key={record.actions.join()} record={record} onDone={done} />
+                    </details>
+                  )}
                 </li>
               ))}
             </ul>

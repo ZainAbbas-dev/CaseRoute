@@ -34,7 +34,7 @@ const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
     await page.getByText('Account details saved.',{exact:true}).waitFor();
     await page.reload();
     await page.getByAltText('Account photo preview').waitFor();
-    await page.locator('header a[aria-label="Account settings"] img').waitFor();
+    await page.locator('header button[aria-label="Account menu"] img').waitFor();
     assert.ok((await db.user.findUnique({where:{id:user.id}})).avatar);
     await page.getByRole('button',{name:'Remove photo',exact:true}).click();
     await page.getByRole('button',{name:'Save account details',exact:true}).click();

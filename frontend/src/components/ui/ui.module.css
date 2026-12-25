@@ -50,10 +50,11 @@ select.control { appearance: none; padding-right: 40px; background-image: linear
 .check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--cr-primary); flex-shrink: 0; }
 
 /* File upload */
-.drop { display: grid; gap: var(--cr-space-2); padding: var(--cr-space-6); border: 1px dashed var(--cr-border-strong); border-radius: var(--cr-radius-panel); background: var(--cr-page); text-align: center; justify-items: center; }
+.drop { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: var(--cr-space-2); padding: var(--cr-space-6); border: 1px dashed var(--cr-border-strong); border-radius: var(--cr-radius-panel); background: var(--cr-page); text-align: center; justify-items: center; }
 .drop:focus-within { outline: 2px solid var(--cr-focus); outline-offset: 2px; }
 .drop[data-invalid="true"] { border-color: var(--cr-danger); }
 .dropIcon { color: var(--cr-primary); }
+@media (max-width: 480px) { .drop { padding: var(--cr-space-4); } }
 .fileInput { max-width: 100%; font: inherit; font-size: 14px; }
 .fileInput::file-selector-button { margin-right: var(--cr-space-3); min-height: 40px; padding: 0 var(--cr-space-4); border: 1px solid var(--cr-border-strong); border-radius: var(--cr-radius-control); background: var(--cr-surface); color: var(--cr-text); font: inherit; font-weight: 600; cursor: pointer; }
 
@@ -113,13 +114,15 @@ select.control { appearance: none; padding-right: 40px; background-image: linear
 @keyframes pulse { 50% { opacity: .5; } }
 
 /* ---------- Table (stacks on small screens) ---------- */
-.tableWrap { width: 100%; }
+.tableWrap { width: 100%; container: table / inline-size; }
+.tableScroll { overflow-x: auto; }
+.cell { min-width: 0; }
 .table { width: 100%; border-collapse: collapse; font-size: 16px; }
 .table th { padding: var(--cr-space-3) var(--cr-space-4); text-align: left; font-size: 14px; font-weight: 600; color: var(--cr-muted); border-bottom: 1px solid var(--cr-border); white-space: nowrap; }
-.table td { padding: var(--cr-space-3) var(--cr-space-4); border-bottom: 1px solid var(--cr-border); vertical-align: middle; overflow-wrap: anywhere; }
+.table td { padding: var(--cr-space-3) var(--cr-space-4); border-bottom: 1px solid var(--cr-border); vertical-align: middle; overflow-wrap: break-word; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table tbody tr:hover { background: var(--cr-page); }
-@media (max-width: 767px) {
+@container table (max-width: 839px) {
   .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
   .table tr { padding: var(--cr-space-3) var(--cr-space-4); border-bottom: 1px solid var(--cr-border); }

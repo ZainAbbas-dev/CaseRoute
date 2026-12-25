@@ -1,7 +1,7 @@
 /* The case route: progress shown as a line with stops. */
 .wrap { container-type: inline-size; }
 .route { display: grid; grid-template-columns: repeat(var(--stops), minmax(0, 1fr)); }
-.stop { position: relative; display: grid; justify-items: center; gap: var(--cr-space-2); padding: 0 var(--cr-space-1); text-align: center; }
+.stop { position: relative; display: grid; justify-items: center; align-content: start; gap: var(--cr-space-2); padding: 0 var(--cr-space-1); text-align: center; }
 .stop::before { content: ""; position: absolute; top: 13px; left: calc(-50% + 14px); right: calc(50% + 14px); height: 3px; border-radius: 2px; background: var(--cr-border); }
 .stop:first-child::before { content: none; }
 .stop[data-state="done"]::before, .stop[data-state="current"]::before, .stop[data-state="hold"]::before { background: var(--cr-primary); }

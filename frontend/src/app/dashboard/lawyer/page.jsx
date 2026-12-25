@@ -73,8 +73,8 @@ export default function LawyerDashboard() {
               )}
             </Panel>
 
-            <Panel title="Active cases" flush actions={<Link className="text-link text-sm" href="/dashboard/lawyer/cases">View all cases</Link>}>
-              {cases.error ? <div className="p-4"><ErrorState message={cases.error} onRetry={cases.reload} /></div> : cases.loading ? <div className="p-4"><Skeleton lines={4} /></div> : active.length === 0 ? (
+            <Panel title="Active cases" actions={<Link className="text-link text-sm" href="/dashboard/lawyer/cases">View all cases</Link>}>
+              {cases.error ? <ErrorState message={cases.error} onRetry={cases.reload} /> : cases.loading ? <Skeleton lines={4} /> : active.length === 0 ? (
                 <EmptyState compact icon={Briefcase} title="No active cases">Cases you accept appear here.</EmptyState>
               ) : (
                 <ul className={styles.rows}>
