@@ -50,12 +50,30 @@ async function sources() {
   });
 }
 
+// Words found in every source title or in most questions: they don't show which source fits.
+const genericTerms = new Set(['article', 'articles', 'constitution', 'pakistan', 'code', 'edition', 'what', 'does', 'about', 'tell']);
+
+/** Article numbers a question names, such as "Article 25" or "Articles 9 and 10A" -> ['25'] or ['9', '10a']. */
+function articlesNamed(question) {
+  const named = new Set();
+  for (const [, list] of question.toLowerCase().matchAll(/\barticles?\s+((?:\d{1,3}[a-z]{0,2}\b(?:\s*(?:,|and|or|&)\s*)?)+)/g)) {
+    for (const number of list.match(/\d{1,3}[a-z]{0,2}\b/g) || []) named.add(number);
+  }
+  return named;
+}
+
 function retrieve(corpus, question) {
-  const terms = new Set(question.toLowerCase().match(/[a-z]{4,}/g) || []);
-  return corpus.map((source) => {
+  const named = articlesNamed(question);
+  const terms = new Set((question.toLowerCase().match(/[a-z]{4,}/g) || []).filter((term) => !genericTerms.has(term)));
+  const ranked = corpus.map((source) => {
     const words = new Set((source.title + ' ' + source.excerpt).toLowerCase().match(/[a-z]{4,}/g) || []);
-    return { source, score: [...terms].filter((term) => words.has(term)).length };
-  }).filter((item) => item.score > 0).sort((a, b) => b.score - a.score).slice(0, 5).map((item) => item.source);
+    const number = source.title.match(/\bArticle (\d{1,3}[A-Z]{0,2})\b/)?.[1]?.toLowerCase();
+    return { source, named: named.has(number), score: [...terms].filter((term) => words.has(term)).length };
+  });
+  // A question that names articles is answered from those articles only. If none of
+  // them is among the reviewed sources, nothing is retrieved and no answer is given.
+  const candidates = named.size ? ranked.filter((item) => item.named) : ranked.filter((item) => item.score > 0);
+  return candidates.sort((a, b) => b.score - a.score).slice(0, 5).map((item) => item.source);
 }
 
 function verifiedExcerpts(reply, references) {
