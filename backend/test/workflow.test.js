@@ -60,3 +60,19 @@ test('audio call views omit socket identities and internal conversation records'
   const view = callView({ id: 1, callerId: 1, recipientId: 2, status: 'RINGING', callerSocket: 'private', conversationId: 99 });
   assert.equal(view.status, 'RINGING'); assert.equal('callerSocket' in view, false); assert.equal('conversationId' in view, false);
 });
+test('the Other category records the client\'s area of law and matches lawyers on it', async () => {
+  const draft = { ...base, lawyerId: null, status: 'UNDER_ASSESSMENT', details: 'Appeal filed in March.' };
+  const tx = { caseHistory: { create: async () => {} }, case: { update: async args => ({ ...draft, ...args.data }) } };
+  for (const categoryOther of [undefined, ' ', 'x', 'y'.repeat(61)]) {
+    await assert.rejects(workflow.transition(tx, draft, client, 'confirm', { category: 'OTHER', categoryOther }), { status: 400 });
+  }
+  const confirmed = await workflow.transition(tx, draft, client, 'confirm', { category: 'OTHER', categoryOther: '  Tax \n appeal ' });
+  assert.equal(confirmed.category, 'OTHER');
+  assert.equal(confirmed.details, 'Area of law: Tax appeal\n\nAppeal filed in March.');
+  const named = await workflow.transition(tx, draft, client, 'confirm', { category: 'TAX' });
+  assert.equal(named.category, 'TAX'); assert.equal(named.details, 'Appeal filed in March.');
+  const make = (id, specialization) => ({ id, name: 'Professional', lawyerProfile: { specialization, experience: 5, jurisdiction: 'Lahore', location: 'Lahore' }, _count: { lawyerCases: 0 } });
+  const db = { user: { findMany: async () => [make(5, 'Family law'), make(6, 'Tax and customs law')] } };
+  const ranked = await workflow.rank({ ...base, category: 'OTHER', details: confirmed.details }, db);
+  assert.equal(ranked[0].id, 6); assert.ok(ranked[0].score > ranked[1].score);
+});

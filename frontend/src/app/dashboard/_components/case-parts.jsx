@@ -6,6 +6,7 @@ import axios from "axios";
 import { CalendarDays, CheckCircle2, Plus, UserRoundSearch } from "lucide-react";
 import { apiBase, authHeaders } from "../../../lib/api";
 import { humanize, statusLabel } from "../../../lib/case-status.mjs";
+import { OTHER_CATEGORY, categoryLabel, otherAreaError } from "../../../lib/practice-areas";
 import { formatDate, formatDateTime, relativeDays } from "../../../lib/format";
 import { Badge, Button, Dialog, EmptyState, Input, Notice, Panel, Select, Skeleton, Textarea, useConfirm, useToast } from "../../../components/ui";
 import styles from "./case.module.css";
@@ -29,6 +30,8 @@ export function CaseActions({ caseId, actions, assessment, onDone }) {
   const [active, setActive] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [dialogCategory, setDialogCategory] = useState(null);
+  const [otherError, setOtherError] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [confirm, confirmDialog] = useConfirm();
   const { notify } = useToast();
@@ -59,6 +62,12 @@ export function CaseActions({ caseId, actions, assessment, onDone }) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
     if (actionText[active].reason && !data.reason?.trim()) return setFieldError(`Enter a ${actionText[active].reason.toLowerCase()}.`);
+    if (data.category === OTHER_CATEGORY) {
+      const message = otherAreaError(data.categoryOther);
+      setOtherError(message);
+      if (message) return;
+      data.categoryOther = data.categoryOther.trim();
+    } else delete data.categoryOther;
     perform(active, data);
   }
 
@@ -83,9 +92,14 @@ export function CaseActions({ caseId, actions, assessment, onDone }) {
           {active === "confirm" && (
             <>
               <p className="text-sm text-muted">Suggested: <strong className="text-ink">{humanize(assessment.category)}</strong> · {humanize(assessment.confidence)} confidence · {humanize(assessment.urgency)} urgency. This is a rule-based screening estimate, not legal advice.</p>
-              <Select label="Case category" name="category" required defaultValue={assessment.category}>
-                {assessment.categories.map((name) => <option value={name} key={name}>{humanize(name)}</option>)}
+              <Select label="Case category" name="category" required value={dialogCategory ?? assessment.category}
+                onChange={(event) => { setDialogCategory(event.target.value); setOtherError(""); }}>
+                {assessment.categories.map((name) => <option value={name} key={name}>{categoryLabel(name)}</option>)}
               </Select>
+              {(dialogCategory ?? assessment.category) === OTHER_CATEGORY && (
+                <Input label="Area of law" name="categoryOther" required maxLength={60} error={otherError} onChange={() => setOtherError("")}
+                  hint="In a few words, for example Immigration, Tax appeal or Inheritance. Lawyers are matched on these words." />
+              )}
             </>
           )}
           {text.reason && <Textarea label={text.reason} name="reason" required maxLength={2000} error={fieldError} />}

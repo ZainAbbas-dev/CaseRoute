@@ -16,3 +16,13 @@ test('urgency uses the supplied date and explicit time-sensitive terms', () => {
   assert.equal(assess({ title: 'Emergency hearing' }, now).urgency, 'HIGH');
   assert.equal(assess({ title: 'Routine contract review' }, now).urgency, 'STANDARD');
 });
+
+test('new categories are suggested from their keywords and Other is never suggested', () => {
+  const { categories } = require('../services/classification');
+  assert.equal(assess({ title: 'Income tax notice from FBR' }).category, 'TAX');
+  assert.equal(assess({ description: 'My account was hacked and I face online harassment' }).category, 'CYBER_CRIME');
+  assert.equal(assess({ title: 'Bank refused to return my loan documents' }).category, 'BANKING');
+  assert.equal(assess({ title: 'Writ petition for fundamental rights' }).category, 'CONSTITUTIONAL');
+  assert.ok(categories.includes('OTHER'));
+  assert.notEqual(assess({ title: 'Something unusual' }).category, 'OTHER');
+});

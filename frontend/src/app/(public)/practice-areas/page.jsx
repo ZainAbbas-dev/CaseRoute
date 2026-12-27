@@ -12,7 +12,7 @@ export default function PracticeAreasPage() {
         <div className={styles.container}>
           <p className={styles.eyebrow}>Practice areas</p>
           <h1 className={styles.display}>The areas of law CaseRoute covers</h1>
-          <p className={styles.lead}>Every case is filed under one of these seven categories. Not sure which fits? Describe your case and CaseRoute will suggest one. You can always change it.</p>
+          <p className={styles.lead}>Every case is filed under one of these categories. Not sure which fits? Describe your case and CaseRoute will suggest one. You can always change it, or choose Other and name the area of law yourself.</p>
         </div>
       </section>
       <section className={styles.section} style={{ paddingTop: 0 }}>

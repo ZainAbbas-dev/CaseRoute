@@ -63,7 +63,7 @@ router.post('/cases', endpoint(async (req, res) => {
     if (body.confirm === true) {
       item = await transition(tx, item, req.user, 'submit');
       item = await transition(tx, item, req.user, 'assess');
-      item = await transition(tx, item, req.user, 'confirm', { category: body.category });
+      item = await transition(tx, item, req.user, 'confirm', { category: body.category, categoryOther: body.categoryOther });
     }
     return item;
   });
@@ -174,12 +174,12 @@ router.post('/requests/:requestId/:action', endpoint(async (req, res) => {
 }));
 
 router.post('/cases/:caseId/transition', endpoint(async (req, res) => {
-  const { action, reason, category } = req.body ?? {};
+  const { action, reason, category, categoryOther } = req.body ?? {};
   if (action === 'assign') fail(400, 'Use the screened lawyer request.');
   const result = await transact(async (tx) => {
     const record = await lockCase(tx, id(req.params.caseId));
     if (!relationship(record, req.user)) fail(404, 'Case not found.');
-    return transition(tx, record, req.user, action, { reason, category });
+    return transition(tx, record, req.user, action, { reason, category, categoryOther });
   });
   res.json({ id: result.id, status: result.status });
 }));

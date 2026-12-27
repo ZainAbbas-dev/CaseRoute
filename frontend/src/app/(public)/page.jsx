@@ -58,7 +58,7 @@ export default function Home() {
       <section className={styles.section} aria-labelledby="home-areas">
         <div className={styles.container}>
           <p className={styles.eyebrow}>Practice areas</p>
-          <h2 id="home-areas" className={`${styles.title} mt-3`}>Help across seven areas of law</h2>
+          <h2 id="home-areas" className={`${styles.title} mt-3`}>Help across {practiceAreas.length} areas of law</h2>
           <ul className={`${styles.areaList} mt-8`}>
             {practiceAreas.map(({ id, name, icon: Icon }) => (
               <li key={id}><Link className={styles.areaChip} href={`/practice-areas#${id}`}><Icon size={18} aria-hidden="true" />{name}</Link></li>

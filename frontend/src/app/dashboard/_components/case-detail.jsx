@@ -7,6 +7,7 @@ import useAuthStore from "../../../store/useAuthStore";
 import useResource from "../../../lib/use-resource";
 import { clientNextStep, finishedStatuses, humanize } from "../../../lib/case-status.mjs";
 import { formatDate, formatDateTime } from "../../../lib/format";
+import { categoryText, splitAreaOfLaw } from "../../../lib/practice-areas";
 import { Breadcrumb, Button, ButtonLink, CaseRoute, EmptyState, ErrorState, Facts, Notice, Panel, Skeleton, StatusBadge, TabPanel, Tabs } from "../../../components/ui";
 import { CaseActions, CaseActivity, DraftEditor, LawyerMatching, Milestones } from "./case-parts";
 import DocumentPanel from "./document-panel";
@@ -70,6 +71,8 @@ function CaseDetailContent({ caseId }) {
   if (!detail.data) return <Skeleton lines={8} label="Loading case" />;
 
   const record = model.data?.record;
+  // For "Other" cases the first line of the details names the area of law; it is shown with the category instead.
+  const otherDetails = record?.category === "OTHER" ? splitAreaOfLaw(record.details).rest : record?.details;
   const caseData = detail.data;
   const finished = finishedStatuses.includes(status);
   const chatHref = `/dashboard/chat/${caseId}`;
@@ -133,7 +136,7 @@ function CaseDetailContent({ caseId }) {
                 <Panel title="Case details">
                   <Facts items={[
                     { label: isLawyer ? "Client" : "Lawyer", value: isLawyer ? (clientName || "Your client") : lawyerName || "Not assigned yet" },
-                    record.category && { label: "Category", value: humanize(record.category) },
+                    record.category && { label: "Category", value: categoryText(record.category, record.details) },
                     record.urgency && { label: "Urgency", value: humanize(record.urgency) },
                     record.jurisdiction && { label: "Jurisdiction", value: record.jurisdiction },
                     record.location && { label: "Location", value: record.location },
@@ -144,7 +147,7 @@ function CaseDetailContent({ caseId }) {
                 </Panel>
                 <Panel title="Description">
                   <p className={styles.description}>{record.description}</p>
-                  {record.details && <><h3 className={`${styles.subheading} mt-4`}>Additional details</h3><p className={styles.description}>{record.details}</p></>}
+                  {otherDetails && <><h3 className={`${styles.subheading} mt-4`}>Additional details</h3><p className={styles.description}>{otherDetails}</p></>}
                 </Panel>
               </div>
             </div>

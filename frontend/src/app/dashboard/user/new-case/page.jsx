@@ -7,7 +7,7 @@ import { ArrowLeft, Info } from "lucide-react";
 import { apiBase, authHeaders } from "../../../../lib/api";
 import { errorMessage } from "../../../../lib/use-resource";
 import { humanize } from "../../../../lib/case-status.mjs";
-import { practiceAreas } from "../../../../lib/practice-areas";
+import { OTHER_CATEGORY, categoryLabel, otherAreaError, practiceAreas } from "../../../../lib/practice-areas";
 import { Badge, Button, Input, Notice, PageHeader, Panel, Select, Textarea, useToast } from "../../../../components/ui";
 
 const required = {
@@ -22,6 +22,8 @@ export default function NewCasePage() {
   const { notify } = useToast();
   const [review, setReview] = useState(null);
   const [category, setCategory] = useState("");
+  const [otherArea, setOtherArea] = useState("");
+  const [otherError, setOtherError] = useState("");
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState("");
   const [errors, setErrors] = useState({});
@@ -50,12 +52,18 @@ export default function NewCasePage() {
     const isDraft = event.nativeEvent.submitter?.value === "draft";
     const details = draft || collect(event.currentTarget);
     if (!review && !validate(details)) return;
+    const isOther = !!review && !isDraft && category === OTHER_CATEGORY;
+    if (isOther) {
+      const message = otherAreaError(otherArea);
+      setOtherError(message);
+      if (message) { document.querySelector('[name="categoryOther"]')?.focus(); return; }
+    }
     setBusy(isDraft ? "draft" : "main");
     setError("");
     try {
       const options = { headers: authHeaders() };
       if (review || isDraft) {
-        const { data } = await axios.post(`${apiBase}/api/workflow/cases`, { ...details, category, confirm: !isDraft }, options);
+        const { data } = await axios.post(`${apiBase}/api/workflow/cases`, { ...details, category, confirm: !isDraft, ...(isOther ? { categoryOther: otherArea.trim() } : {}) }, options);
         notify(isDraft ? "Draft saved. You can finish it later." : "Case submitted. Next, choose a lawyer.");
         router.push(`/dashboard/user/case/${data.id}`);
       } else {
@@ -108,10 +116,15 @@ export default function NewCasePage() {
               <Notice tone="info" role="note">
                 <p>We suggest <strong className="inline">{humanize(review.category)}</strong> with {humanize(review.confidence).toLowerCase()} confidence and {humanize(review.urgency).toLowerCase()} urgency, based on the words you used. This is a screening estimate, not legal advice.</p>
               </Notice>
-              <Select label="Case category" required value={category || review.category} onChange={(event) => setCategory(event.target.value)}
-                hint={practiceAreas.find((area) => area.category === (category || review.category))?.summary}>
-                {review.categories.map((name) => <option key={name} value={name}>{humanize(name)}</option>)}
+              <Select label="Case category" required value={category || review.category} onChange={(event) => { setCategory(event.target.value); setOtherError(""); }}
+                hint={category === OTHER_CATEGORY ? "Choose this only if none of the categories fits." : practiceAreas.find((area) => area.category === (category || review.category))?.summary}>
+                {review.categories.map((name) => <option key={name} value={name}>{categoryLabel(name)}</option>)}
               </Select>
+              {category === OTHER_CATEGORY && (
+                <Input label="Area of law" required name="categoryOther" maxLength={60} value={otherArea}
+                  onChange={(event) => { setOtherArea(event.target.value); setOtherError(""); }} error={otherError}
+                  hint="In a few words, for example Immigration, Tax appeal or Inheritance. Lawyers are matched on these words." />
+              )}
               <dl className="grid gap-2 text-sm">
                 <div><dt className="text-muted">Title</dt><dd className="font-semibold break-words">{draft.title}</dd></div>
                 <div><dt className="text-muted">Location and jurisdiction</dt><dd className="break-words">{draft.location} · {draft.jurisdiction}</dd></div>

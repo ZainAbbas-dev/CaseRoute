@@ -1,5 +1,5 @@
 const prisma = require('../db');
-const { assess, categories } = require('./classification');
+const { assess, categories, OTHER } = require('./classification');
 
 class WorkflowError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -40,6 +40,20 @@ function draftFields(body) {
 function category(value) {
   if (!categories.includes(value)) fail(400, 'Choose a case category.');
   return value;
+}
+
+// For the "Other" category the client's own description of the area of law is
+// kept as the first line of the case details, so lawyers and administrators see it.
+const AREA_PREFIX = 'Area of law: ';
+function otherArea(value) {
+  const area = typeof value === 'string' ? value.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim() : '';
+  if (area.length < 2) fail(400, 'Enter the area of law, for example Immigration or Tax appeal.');
+  if (area.length > 60) fail(400, 'Keep the area of law to 60 characters or fewer.');
+  return area;
+}
+function areaOfLaw(details = '') {
+  const line = String(details).split('\n', 1)[0];
+  return line.startsWith(AREA_PREFIX) ? line.slice(AREA_PREFIX.length).trim() : '';
 }
 
 const transitions = {
@@ -90,7 +104,13 @@ async function transition(tx, record, user, action, options = {}) {
     data.category = assessment.category;
     data.urgency = assessment.urgency;
   }
-  if (action === 'confirm') data.category = category(options.category);
+  if (action === 'confirm') {
+    data.category = category(options.category);
+    if (data.category === OTHER) {
+      const details = String(record.details ?? '').replace(/^Area of law: [^\n]*\n*/, '');
+      data.details = AREA_PREFIX + otherArea(options.categoryOther) + (details ? '\n\n' + details : '');
+    }
+  }
   if (action === 'assign') data.lawyerId = options.lawyerId;
   if (action === 'reassign') {
     if (record.lawyerId && !(await tx.caseRequest.findFirst({ where: { caseId: record.id, lawyerId: record.lawyerId, status: 'ACCEPTED' } }))) {
@@ -119,6 +139,13 @@ async function transition(tx, record, user, action, options = {}) {
 }
 
 const normalize = (value) => value.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const filler = new Set(['law', 'laws', 'legal', 'and', 'the', 'for', 'case', 'cases', 'matter', 'matters', 'other']);
+const keyWords = (value) => normalize(value || '').split(' ').filter((word) => word.length > 2 && !filler.has(word));
+// True when the lawyer's specialization mentions a word from the client's own area of law.
+function sharesWord(specialization, area) {
+  const words = new Set(keyWords(specialization));
+  return keyWords(area).some((word) => words.has(word));
+}
 const activeStatuses = ['ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'];
 const eligible = {
   role: 'LAWYER', isVerified: true, emailVerifiedAt: { not: null }, strikes: { lt: 3 },
@@ -140,7 +167,9 @@ async function rank(record, db = prisma, weights = { specialization: 40, experie
   return lawyers.filter(({ lawyerProfile }) => !record.jurisdiction || normalize(lawyerProfile.jurisdiction) === normalize(record.jurisdiction))
     .map(({ id, name, lawyerProfile: profile, _count }) => {
       const workload = _count.lawyerCases;
-      const specialization = !!record.category && normalize(profile.specialization).includes(normalize(record.category));
+      const specialization = !!record.category && (record.category === OTHER
+        ? sharesWord(profile.specialization, areaOfLaw(record.details))
+        : normalize(profile.specialization).includes(normalize(record.category)));
       const jurisdiction = !!record.jurisdiction && normalize(profile.jurisdiction) === normalize(record.jurisdiction);
       const location = !!record.location && normalize(profile.location) === normalize(record.location);
       const score = Math.round(100 * (

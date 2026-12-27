@@ -6,7 +6,15 @@ const rules = {
   CORPORATE: ['company', 'shareholder', 'merger', 'director', 'partnership'],
   EMPLOYMENT: ['employment', 'dismissal', 'salary', 'workplace', 'termination'],
   CONSUMER: ['refund', 'defective', 'warranty', 'purchase', 'consumer'],
+  TAX: ['tax', 'income tax', 'sales tax', 'fbr', 'customs', 'tax notice'],
+  CYBER_CRIME: ['cyber', 'hacked', 'hacking', 'fia', 'online harassment', 'blackmail', 'peca'],
+  BANKING: ['bank', 'loan', 'cheque', 'mortgage', 'credit card', 'banking'],
+  CONSTITUTIONAL: ['writ', 'constitutional', 'fundamental rights', 'constitution', 'petition'],
 };
+
+// Chosen by the client when no category fits. Never suggested automatically;
+// the client names the area of law themselves.
+const OTHER = 'OTHER';
 
 function assess(input, now = Date.now(), keywordRules = rules) {
   const words = ' ' + [input.title, input.description, input.details].join(' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
@@ -23,4 +31,4 @@ function assess(input, now = Date.now(), keywordRules = rules) {
   };
 }
 
-module.exports = { assess, categories: Object.keys(rules) };
+module.exports = { assess, categories: [...Object.keys(rules), OTHER], OTHER };
