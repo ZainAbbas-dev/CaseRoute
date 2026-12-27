@@ -48,8 +48,11 @@ function Conversation({ id }) {
   const lastTyping = useRef(0);
   const base = `${apiBase}/api/messages/${id}`;
 
+  const userId = user?.id;
+  // Depends on the account id, not the user object: refreshing the stored
+  // profile must not drop the connection (and any call in progress).
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     const controller = new AbortController();
     const connection = io(apiBase, { auth: { token: sessionStorage.getItem("token") }, autoConnect: false });
     let generation = 0;
@@ -110,9 +113,13 @@ function Conversation({ id }) {
       controller.abort();
       connection.removeAllListeners();
       connection.disconnect();
+      // The disconnect listener was removed above, so clear the state here:
+      // never leave a closed connection on screen as if it were connected.
+      setConnected(false);
+      setSocket((current) => current === connection ? null : current);
       clearTimeout(timer.current);
     };
-  }, [id, user, base]);
+  }, [id, userId, base]);
 
   useEffect(() => {
     const newest = messages.at(-1)?.id;

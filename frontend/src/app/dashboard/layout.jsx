@@ -58,8 +58,11 @@ export default function DashboardLayout({ children }) {
           router.replace(next);
           return;
         }
-        useAuthStore.getState().login(user, token);
-        setVerifiedSession({ token, user });
+        // Keep the same user object when nothing changed, so a focus re-check
+        // doesn't restart pages that depend on the user (for example a chat or call).
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        if (!same(useAuthStore.getState().user, user)) useAuthStore.getState().login(user, token);
+        setVerifiedSession((previous) => previous?.token === token && same(previous.user, user) ? previous : { token, user });
         setError("");
         if (next) router.replace(next);
       })
