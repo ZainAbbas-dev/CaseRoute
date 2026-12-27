@@ -2,7 +2,9 @@ import axios from 'axios';
 
 // Authentication writes are never retried automatically: an earlier request may
 // already have created an account, session or recovery email.
-export const authClient = axios.create({ timeout: 20000 });
+// The API host can take up to a minute to start after a quiet period, so wait
+// long enough for that instead of failing while it is still waking up.
+export const authClient = axios.create({ timeout: 90000 });
 
 export function authFailureMessage(error, fallback) {
   if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {

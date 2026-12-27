@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Input } from "../../../components/ui/field";
 import { Button } from "../../../components/ui/button";
 import { fieldError } from "../../../lib/validation.mjs";
@@ -62,7 +62,20 @@ function requiredMessage(name) {
 }
 
 export function AuthSubmit({ busy, children }) {
-  return <Button type="submit" block busy={busy}>{children}</Button>;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => setSlow(true), 5000);
+    return () => { clearTimeout(timer); setSlow(false); };
+  }, [busy]);
+  return (
+    <>
+      <Button type="submit" block busy={busy}>{children}</Button>
+      <p role="status" className="text-sm text-muted">
+        {busy && slow ? "The server is starting up after a quiet period. This can take up to a minute. Please keep this page open." : ""}
+      </p>
+    </>
+  );
 }
 
 export { styles as authStyles };

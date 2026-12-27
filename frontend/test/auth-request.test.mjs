@@ -11,7 +11,8 @@ test('stalled authentication requests abort without automatic retries',async t=>
  let requests=0;
  const server=createServer(()=>{requests++;});server.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
  t.after(()=>{server.closeAllConnections();server.close();});
- assert.ok(authClient.defaults.timeout>0&&authClient.defaults.timeout<=20000);
+ // Bounded, but long enough for the API host to finish starting after a quiet period (up to about a minute).
+ assert.ok(authClient.defaults.timeout>=60000&&authClient.defaults.timeout<=120000);
  try{await authClient.post(`http://127.0.0.1:${server.address().port}`,{}, {timeout:100,proxy:false});assert.fail('Stalled request did not abort');}
  catch(error){assert.equal(error.code,'ECONNABORTED');assert.match(authFailureMessage(error,'fallback'),/took too long/);}
  assert.equal(requests,1);
